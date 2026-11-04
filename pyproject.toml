@@ -25,6 +25,7 @@ notebook = ["jupyterlab>=4"]
 [project.scripts]
 lisst-holo = "holo_pipeline.workflow:main"
 lisst-holo-gui = "holo_pipeline.gui:main"
+lisst-holo-addon = "holo_pipeline.ecotaxa:review_addon_main"
 
 [tool.setuptools.packages.find]
 where = ["."]

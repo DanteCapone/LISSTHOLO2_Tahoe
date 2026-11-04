@@ -15,6 +15,7 @@ Read the numbered implementation files in this order. Run deployments through
 | `analysis` | [08_plot_results.py](analysis/08_plot_results.py) | Draw profiles, size distributions, depth/image plots, and size-versus-solidity plots. |
 | `analysis` | [09_manual_classification.py](analysis/09_manual_classification.py) | Optionally build a crop library and label folders for manual classification. |
 | `ecotaxa` | [10_export_ecotaxa.py](ecotaxa/10_export_ecotaxa.py) | Compile object metadata, crop all detected ROIs, and write EcoTaxa TSVs and ZIPs. |
+| `ecotaxa` | [11_prepare_review_addon.py](ecotaxa/11_prepare_review_addon.py) | Optionally prepare artifact-only review ZIPs with new IDs and original-ID mappings. |
 
 ## Processing ends at the compiled CSV
 
@@ -66,6 +67,31 @@ excludes it from retained statistics and rankings, and preserves it with an
 `artifact_manual_exclusion` flag and review reason in the complete table and
 EcoTaxa export. Keep this review CSV with the deployment data when transferring
 or regenerating analyses. Rank numbers are not stable detection identifiers.
+
+## Add artifact ROIs while preserving existing annotations
+
+Step 10 includes retained and artifact-flagged detections in each standard ZIP.
+If you want separate, unannotated review objects while retaining your existing
+EcoTaxa objects, prepare an artifact-only add-on from those complete ZIPs:
+
+```powershell
+lisst-holo-addon processed_data/ecotaxa_uploads `
+  --output processed_data/ecotaxa_artifact_addons
+```
+
+The default scope is `artifacts`, and the stable suffix `__artifact_review_v1`
+is added to each new object ID and image filename. Sample/acquisition IDs and
+QC/depth metadata are retained. `object_original_id` links each review object to
+the original; CSV ID mappings are also saved.
+
+Upload ZIPs from the output's `upload/` subfolder. Every ZIP contains its own
+edited TSV and matching images. The loose TSVs and ID mappings in `metadata/`
+are for inspection and should be kept separate from the upload selection.
+
+Annotations remain attached to the original IDs; the new objects start
+unannotated. Reusing the same add-on/namespace keeps IDs stable for retries.
+The optional `--scope all --namespace all_rois_review_v1` creates new copies of
+all source ROIs, including retained detections.
 
 ## Entry points and existing imports
 

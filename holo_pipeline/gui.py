@@ -56,6 +56,8 @@ class HoloWorkflowGUI(tk.Tk):
         self.figure_root = tk.StringVar(value=str(PROJECT_ROOT / "figures"))
         self.surface_m = tk.StringVar(value="1.0")
         self.smoothing_frames = tk.StringVar(value="5")
+        self.depth_spike_limit = tk.StringVar(value="")
+        self.depth_spike_window = tk.StringVar(value="11")
         self.size_edges = tk.StringVar(value="20, 50, 100, 200")
         self.depth_bin = tk.StringVar(value="1.0")
         self.aggregate_cutoff = tk.StringVar(value="500")
@@ -156,6 +158,8 @@ class HoloWorkflowGUI(tk.Tk):
             text="Create EcoTaxa ZIP per cast",
             variable=self.ecotaxa_zip,
         ).grid(row=6, column=0, columnspan=2, sticky="w", padx=5)
+        self._entry(filt, "Depth-spike limit (m; blank=off)", self.depth_spike_limit, 7, 0)
+        self._entry(filt, "Depth-spike median window", self.depth_spike_window, 7, 2)
 
         proc = ttk.LabelFrame(settings, text="3. HoloView processing")
         proc.grid(row=0, column=1, sticky="nsew", padx=(5, 0))
@@ -267,11 +271,14 @@ class HoloWorkflowGUI(tk.Tk):
 
     def _config(self) -> WorkflowConfig:
         max_frames = self.max_frames.get().strip()
+        depth_spike_limit = self.depth_spike_limit.get().strip()
         config = WorkflowConfig(
             deployments=list(self.deployments),
             filters=FilterConfig(
                 surface_exclusion_m=float(self.surface_m.get()),
                 turnaround_smoothing_frames=int(self.smoothing_frames.get()),
+                depth_spike_threshold_m=float(depth_spike_limit) if depth_spike_limit else None,
+                depth_spike_window_frames=int(self.depth_spike_window.get()),
             ),
             processing=ProcessingConfig(
                 min_z_mm=float(self.min_z.get()),
@@ -308,6 +315,11 @@ class HoloWorkflowGUI(tk.Tk):
         self.figure_root.set(str(config.figure_root))
         self.surface_m.set(str(config.filters.surface_exclusion_m))
         self.smoothing_frames.set(str(config.filters.turnaround_smoothing_frames))
+        self.depth_spike_limit.set(
+            "" if config.filters.depth_spike_threshold_m is None
+            else str(config.filters.depth_spike_threshold_m)
+        )
+        self.depth_spike_window.set(str(config.filters.depth_spike_window_frames))
         self.size_edges.set(", ".join(f"{x:g}" for x in config.analysis.size_edges_um))
         self.depth_bin.set(str(config.analysis.depth_bin_m))
         self.aggregate_cutoff.set(str(config.analysis.aggregate_cutoff_um))

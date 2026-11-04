@@ -619,3 +619,34 @@ def test_analysis_can_refresh_complete_saved_measurements_without_frame_reads(tm
     assert result["manifest"]["n_particles"] == 4
     assert result["manifest"]["n_retained_frames"] == 3
     assert (config.summaries_dir(dep) / "analysis_run.json").exists()
+
+
+def test_gui_preserves_loaded_depth_correction_settings(tmp_path) -> None:
+    from types import SimpleNamespace
+    from holo_pipeline.gui import HoloWorkflowGUI
+
+    config, _, _, _ = _synthetic_tables(tmp_path)
+    config.filters.depth_spike_threshold_m = 2.0
+    config.filters.depth_spike_window_frames = 11
+
+    class Value:
+        def set(self, value):
+            self.value = value
+
+        def get(self):
+            return self.value
+
+    names = ["processed_root", "figure_root", "surface_m", "smoothing_frames",
+             "depth_spike_limit", "depth_spike_window", "size_edges", "depth_bin",
+             "aggregate_cutoff", "aggregate_stars", "top_mosaic", "top_images",
+             "comparison_layout", "artifact_filter", "ecotaxa_export", "ecotaxa_padding",
+             "ecotaxa_zip", "min_z", "max_z", "step_z", "fft_workers", "max_frames",
+             "overwrite", "allow_metadata_errors"]
+    gui = SimpleNamespace(**{name: Value() for name in names})
+    gui._refresh_tree = lambda: None
+    HoloWorkflowGUI._apply_config(gui, config)
+    restored = HoloWorkflowGUI._config(gui)
+    assert restored.filters == config.filters
+    config.filters.depth_spike_threshold_m = None
+    HoloWorkflowGUI._apply_config(gui, config)
+    assert HoloWorkflowGUI._config(gui).filters.depth_spike_threshold_m is None

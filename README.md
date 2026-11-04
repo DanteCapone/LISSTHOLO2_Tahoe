@@ -8,7 +8,7 @@ PGMs -> select downcast -> reconstruct/focus particles -> compiled CSV
      -> artifact QC and statistics -> plots and particle images -> EcoTaxa
 ```
 
-## Setup
+## 1. Setup
 
 Use Python 3.12 (64-bit recommended). From a terminal:
 
@@ -21,17 +21,17 @@ python -m pip install -e ".[holoview,dev]"
 python scripts/setup_holoview.py
 ```
 
-The last command downloads a checksum-verified version of
-[Kenneth Larrieu's HoloView](https://github.com/klarrieu/holo_processing), applies
+The last command downloads a version of
+[Dr. Kenneth Larrieu's HoloView](https://github.com/klarrieu/holo_processing), applies
 the three Tahoe compatibility/image-processing changes used in this workflow,
 and saves it in the ignored `holo_processing/` folder. See
 [dependency details](docs/holoview_dependency.md). Python needs Tkinter for
 HoloView and the desktop GUI; Conda includes it on Windows.
 
-## Process a deployment
+## 2. Process a deployment
 
 1. Put the raw PGMs in `data/YYYYMMDD_SITE_DEPLOYMENT_HOLO/`, or use an external
-   folder. For Box data, make the folder available offline before a standard run.
+   folder.
 2. Copy `configs/example_single_cast.json`, then edit its `raw_dir`, site, date,
    and deployment ID. Paths in a config are relative to that JSON file; absolute
    paths also work.
@@ -60,7 +60,7 @@ The current Tahoe defaults use depths >1 m through turnaround, 0-50 mm optical
 reconstruction at 0.5 mm spacing, 1 m profile bins, size classes of 20-50,
 50-100, 100-200, and >200 micrometers, and 0.001855 L sampled per hologram.
 
-## Files and outputs
+## 3. Files and outputs
 
 | Folder | Purpose |
 |---|---|
@@ -78,11 +78,6 @@ HoloView code, and local workspace files are excluded from Git.
 See the [numbered stage map](holo_pipeline/README.md) and
 [full workflow documentation](docs/workflow.md) for more detail.
 
-## Other ways to run
-
-- Desktop GUI: `lisst-holo-gui` (or `launch_gui.bat` on Windows).
-- Notebook: `notebooks/HOLO_pipeline_workflow.ipynb` after installing `.[notebook]`.
-- Serial MLTP batch with periodic Box cache-release requests during indexing:
 
   ```bash
   python scripts/run_configured_holo_batch.py configs/mltp_596_597_598_0p5mm.json --state workspace/mltp_state.json

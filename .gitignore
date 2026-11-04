@@ -1,0 +1,33 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.venv/
+dist/
+build/
+*.egg-info/
+.vscode/
+.idea/
+.cloud_placeholder_backup/
+workspace/*
+!workspace/.gitkeep
+
+# Raw holograms and generated HoloView products do not belong in Git.
+data/
+processed_data/
+figures/
+*.pgm
+*_roi_stats.csv
+*_mosaic.png
+*-dep.tiff
+*-mon.tiff
+*-pstat.mat
+
+# Downloaded upstream dependency and local notebook/environment files.
+holo_processing/
+.ipynb_checkpoints/
+.env
+.env.*
+.DS_Store
+Thumbs.db

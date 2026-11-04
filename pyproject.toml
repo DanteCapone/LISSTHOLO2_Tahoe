@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lisst-holo-pipeline"
+version = "0.2.0"
+description = "Sequential LISST-Holo2 PGM processing, profile plotting, and ranked particle images"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "matplotlib>=3.7",
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "Pillow>=10",
+  "scipy>=1.10",
+  "scikit-image>=0.21",
+]
+
+[project.optional-dependencies]
+holoview = ["pyopia>=2.16,<3"]
+dev = ["pytest>=8", "ruff>=0.8"]
+notebook = ["jupyterlab>=4"]
+
+[project.scripts]
+lisst-holo = "holo_pipeline.workflow:main"
+lisst-holo-gui = "holo_pipeline.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["holo_pipeline*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 96
+target-version = "py310"
+

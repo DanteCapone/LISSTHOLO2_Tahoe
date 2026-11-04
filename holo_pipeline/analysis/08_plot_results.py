@@ -434,7 +434,7 @@ def plot_largest_particle_images(
         ]
         right.set_xlim(-0.6, columns - 0.4)
         right.set_xticks([])
-        right.set_xlabel("Largest-particle HoloView crops positioned at observed depth")
+        right.set_xlabel("Top 10 largest particles")
         right.grid(axis="y", alpha=0.2)
         depth_min = float(data["depth_m"].min())
         depth_max = float(data["depth_m"].max())

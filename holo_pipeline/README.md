@@ -38,6 +38,35 @@ exports run after the analysis figures when `ecotaxa_export_enabled` is true.
 `--stage ecotaxa` exports an existing analysis independently. Step 09 remains
 optional and is available through `python -m holo_pipeline.labeling`.
 
+## Depth spikes and reviewed artifacts
+
+Depth correction is optional. The October 21 LTP configuration uses
+`depth_spike_threshold_m: 2.0` and `depth_spike_window_frames: 11` under
+`filters`. Within each acquisition session, a centered moving median replaces
+readings whose absolute difference is strictly greater than 2 m. Turnaround,
+surface exclusion, profile bins, and EcoTaxa depths then use the corrected
+values. `raw_depth_m`, `depth_median_m`, `depth_spike_corrected`, and
+`summaries/depth_corrections.csv` preserve the sensor readings and audit trail.
+The separate five-frame turnaround smoother is applied after despiking.
+
+For metadata-only re-selection, the Python API accepts an existing
+`frame_metadata.csv` table as `index_deployment(..., cached_metadata=table)`.
+It verifies that the cached frame inventory/source paths match the raw folder
+and uses preserved raw depths, so repeating the correction is idempotent.
+Existing reconstructions can then be compiled/analyzed with the new selection.
+For QC/metadata-only updates, `analyze_deployment(..., compiled_tables=(particles,
+frames))` accepts complete saved measurements and their processed-frame table.
+Refresh their frame metadata against the corrected manifest first, and supply
+the complete detections rather than a previously filtered subset.
+
+Reviewed artifacts can be recorded in
+`summaries/manual_artifact_exclusions.csv`, with columns `frame`, `roi_index`,
+and `reason`. Analysis requires each entry to match exactly one detection,
+excludes it from retained statistics and rankings, and preserves it with an
+`artifact_manual_exclusion` flag and review reason in the complete table and
+EcoTaxa export. Keep this review CSV with the deployment data when transferring
+or regenerating analyses. Rank numbers are not stable detection identifiers.
+
 ## Entry points and existing imports
 
 `workflow.py` routes CLI stages, `config.py` holds shared settings, and `gui.py`

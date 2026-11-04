@@ -135,6 +135,7 @@ def process_deployment(
                 config.processing.step_z_mm,
                 config.filters.surface_exclusion_m,
                 config.processing.fft_workers,
+                depth_override_m=float(row["depth_m"]),
             )
             record["status"] = "complete"
             record["outcome"] = outcome

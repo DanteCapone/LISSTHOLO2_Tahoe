@@ -92,11 +92,30 @@ def read_pgm_metadata(path: Path) -> dict[str, object]:
     return values
 
 
-def _mark_downcast(group: pd.DataFrame, smoothing_frames: int) -> pd.DataFrame:
+def _mark_downcast(
+    group: pd.DataFrame,
+    smoothing_frames: int,
+    depth_spike_threshold_m: float | None = None,
+    depth_spike_window_frames: int = 11,
+) -> pd.DataFrame:
     group = group.sort_values(
         ["timestamp", "frame_number", "frame"], kind="mergesort"
     ).reset_index(drop=True)
     group["frame_sequence"] = np.arange(len(group), dtype=int)
+    # Preserve sensor readings; replace only excursions strictly beyond the threshold.
+    group["raw_depth_m"] = group["depth_m"]
+    group["depth_median_m"] = group["raw_depth_m"].rolling(
+        depth_spike_window_frames, center=True, min_periods=1
+    ).median()
+    group["depth_spike_deviation_m"] = group["raw_depth_m"] - group["depth_median_m"]
+    group["depth_spike_corrected"] = False
+    if depth_spike_threshold_m is not None:
+        group["depth_spike_corrected"] = group["depth_spike_deviation_m"].abs().gt(
+            depth_spike_threshold_m
+        )
+        group["depth_m"] = group["raw_depth_m"].mask(
+            group["depth_spike_corrected"], group["depth_median_m"]
+        )
     # 01.3 Smooth pressure noise and keep the descent through maximum depth.
     group["smoothed_depth_m"] = group["depth_m"].rolling(
         smoothing_frames, center=True, min_periods=1
@@ -156,7 +175,7 @@ def _save_turnaround_plots(
         selected = cast[cast["selected_for_processing"]]
         fig, axis = plt.subplots(figsize=(10, 4.8))
         axis.plot(
-            cast["frame_sequence"], cast["depth_m"],
+            cast["frame_sequence"], cast.get("raw_depth_m", cast["depth_m"]),
             color="#7F8C8D", linewidth=0.8, alpha=0.45, label="Raw depth",
         )
         axis.plot(
@@ -167,6 +186,12 @@ def _save_turnaround_plots(
             selected["frame_sequence"], selected["depth_m"],
             color="#009E73", s=13, alpha=0.7, label="Selected descent frames",
         )
+        corrected = cast[cast.get("depth_spike_corrected", pd.Series(False, index=cast.index))]
+        if not corrected.empty:
+            axis.scatter(
+                corrected["frame_sequence"], corrected["depth_m"],
+                color="#E69F00", marker="x", s=20, label="Median-replaced depths",
+            )
         axis.scatter(
             [turnaround["frame_sequence"]], [turnaround["depth_m"]],
             marker="*", color="#B2182B", edgecolor="black", linewidth=0.4,
@@ -200,6 +225,8 @@ def index_deployment(
     config: WorkflowConfig,
     deployment: DeploymentConfig,
     progress: Progress = print,
+    *,
+    cached_metadata: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Index all PGMs, exclude the surface, and retain each cast through max depth."""
     files = pgm_files(deployment.raw_dir, deployment.include_frame_prefixes)
@@ -207,10 +234,35 @@ def index_deployment(
         raise RuntimeError(f"No PGM files found below {deployment.raw_dir}")
     progress(f"Indexing {len(files):,} PGM files for {deployment.display_label}...")
     records: list[dict[str, object]] = []
+    cached_rows = None
+    if cached_metadata is not None:
+        # Re-select from previously read sensor metadata without re-downloading PGMs.
+        required = {"frame", "raw_path", "depth_m", "metadata_error", "timestamp"}
+        if not required.issubset(cached_metadata.columns):
+            raise ValueError(f"Cached metadata lacks: {sorted(required - set(cached_metadata))}")
+        if cached_metadata["frame"].duplicated().any():
+            raise ValueError("Cached metadata has duplicate frame identifiers")
+        cached_rows = cached_metadata.set_index("frame", drop=False)
+        if set(cached_rows.index) != {path.stem for path in files}:
+            raise ValueError("Cached metadata does not match the current raw PGM inventory")
+        progress("Re-selecting frames from saved raw-depth metadata; PGMs remain untouched.")
     for number, path in enumerate(files, start=1):
         try:
-            record = read_pgm_metadata(path)
-            record["metadata_error"] = ""
+            if cached_rows is None:
+                record = read_pgm_metadata(path)
+                record["metadata_error"] = ""
+            else:
+                saved = cached_rows.loc[path.stem]
+                if Path(saved["raw_path"]).resolve() != path.resolve():
+                    raise ValueError(f"Cached source path differs for {path.stem}")
+                keys = {"raw_path", "frame", "frame_number", "timestamp", "width_px",
+                        "height_px", "bitdepth", "metadata_error", *FIELD_PATTERNS}
+                record = {key: saved[key] for key in keys if key in saved.index}
+                record["cast_id"], record["frame_number"] = frame_parts(path)
+                record["depth_m"] = saved.get("raw_depth_m", saved["depth_m"])
+                record["metadata_error"] = (
+                    "" if pd.isna(record["metadata_error"]) else record["metadata_error"]
+                )
         except Exception as exc:  # preserve the audit row and continue scanning
             prefix, frame_number = frame_parts(path)
             record = {
@@ -240,7 +292,12 @@ def index_deployment(
     valid = pd.concat(session_tables, ignore_index=True, sort=False)
     marked = pd.concat(
         [
-            _mark_downcast(group, config.filters.turnaround_smoothing_frames)
+            _mark_downcast(
+                group,
+                config.filters.turnaround_smoothing_frames,
+                config.filters.depth_spike_threshold_m,
+                config.filters.depth_spike_window_frames,
+            )
             for _, group in valid.groupby("cast_id", sort=True)
         ],
         ignore_index=True,
@@ -253,6 +310,8 @@ def index_deployment(
         invalid["smoothed_depth_m"] = np.nan
         invalid["turnaround_sequence"] = np.nan
         invalid["is_downcast"] = False
+        invalid["raw_depth_m"] = invalid["depth_m"]
+        invalid["depth_spike_corrected"] = False
         marked = pd.concat([marked, invalid], ignore_index=True, sort=False)
 
     # 01.4 Exclude the surface interval, where deployment and air artifacts occur.
@@ -279,6 +338,14 @@ def index_deployment(
     selected_path = summaries_dir / "downcast_manifest.csv"
     marked.to_csv(metadata_path, index=False)
     marked.loc[marked["selected_for_processing"]].to_csv(selected_path, index=False)
+    correction_columns = [
+        "frame", "cast_id", "timestamp", "raw_depth_m", "depth_median_m",
+        "depth_spike_deviation_m", "depth_m", "depth_spike_corrected",
+        "is_downcast", "selected_for_processing",
+    ]
+    marked.loc[marked["depth_spike_corrected"], correction_columns].to_csv(
+        summaries_dir / "depth_corrections.csv", index=False
+    )
 
     turnarounds = []
     for cast_id, cast in marked[marked["metadata_error"].eq("")].groupby("cast_id"):
@@ -292,9 +359,11 @@ def index_deployment(
                 "turnaround_frame": row["frame"],
                 "turnaround_timestamp": row["timestamp"],
                 "turnaround_depth_m": row["depth_m"],
+                "turnaround_raw_depth_m": row["raw_depth_m"],
                 "turnaround_smoothed_depth_m": row["smoothed_depth_m"],
                 "total_frames": int(len(cast)),
                 "selected_downcast_frames": int(cast["selected_for_processing"].sum()),
+                "depth_spikes_corrected": int(cast["depth_spike_corrected"].sum()),
             }
         )
     pd.DataFrame(turnarounds).to_csv(
@@ -319,6 +388,9 @@ def index_deployment(
         "figure_dir": str(config.figure_dir(deployment).resolve()),
         "surface_exclusion_m": config.filters.surface_exclusion_m,
         "turnaround_smoothing_frames": config.filters.turnaround_smoothing_frames,
+        "depth_spike_threshold_m": config.filters.depth_spike_threshold_m,
+        "depth_spike_window_frames": config.filters.depth_spike_window_frames,
+        "depth_spikes_corrected": int(marked["depth_spike_corrected"].sum()),
         "index_method_version": INDEX_METHOD_VERSION,
         "pgm_count": len(files),
         "selected_frame_count": int(marked["selected_for_processing"].sum()),
@@ -329,6 +401,8 @@ def index_deployment(
         "index_method_version": INDEX_METHOD_VERSION,
         "surface_exclusion_m": config.filters.surface_exclusion_m,
         "turnaround_smoothing_frames": config.filters.turnaround_smoothing_frames,
+        "depth_spike_threshold_m": config.filters.depth_spike_threshold_m,
+        "depth_spike_window_frames": config.filters.depth_spike_window_frames,
         "raw_dir": str(deployment.raw_dir.resolve()),
     }
     (summaries_dir / "index_settings.json").write_text(
@@ -371,13 +445,18 @@ def load_or_index(
         and saved.get("turnaround_smoothing_frames")
         == config.filters.turnaround_smoothing_frames
         and saved.get("raw_dir") == str(deployment.raw_dir.resolve())
+        and saved.get("depth_spike_threshold_m") == config.filters.depth_spike_threshold_m
+        and (
+            config.filters.depth_spike_threshold_m is None
+            or saved.get("depth_spike_window_frames") == config.filters.depth_spike_window_frames
+        )
     )
     if not settings_match:
         progress("Index settings changed or are from an older workflow; re-indexing PGMs.")
         return index_deployment(config, deployment, progress)
     table = pd.read_csv(path, low_memory=False)
     table["timestamp"] = pd.to_datetime(table["timestamp"], utc=True, errors="coerce")
-    for column in ("selected_for_processing", "is_downcast", "surface_excluded"):
+    for column in ("selected_for_processing", "is_downcast", "surface_excluded", "depth_spike_corrected"):
         if column in table:
             table[column] = table[column].astype(str).str.lower().eq("true")
     return table

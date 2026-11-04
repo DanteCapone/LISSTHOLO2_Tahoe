@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 from PIL import Image
 
 from holo_pipeline.artifacts import classify_artifacts
@@ -476,6 +477,9 @@ def test_compiled_processing_csv_preserves_empty_frame_volume(tmp_path: Path, mo
 
     config, deployment, particles, frames = _synthetic_tables(tmp_path)
     frames["timestamp"] = "2026-01-01T00:00:00Z"
+    frames["raw_depth_m"] = [99.0, 1.8, 2.2]
+    frames["depth_spike_corrected"] = [True, False, False]
+    frames["depth_median_m"] = [1.2, 1.8, 2.2]
     frames["raw_path"] = frames["frame"].map(lambda name: str(deployment.raw_dir / f"{name}.pgm"))
     monkeypatch.setattr(compilation, "retained_frames", lambda *_: frames)
     output = config.frames_dir(deployment)
@@ -493,6 +497,9 @@ def test_compiled_processing_csv_preserves_empty_frame_volume(tmp_path: Path, mo
     assert sampled["frame"].tolist() == ["071-0001", "071-0002"]
     assert saved_frames["frame"].tolist() == sampled["frame"].tolist()
     assert "artifact_keep" not in raw.columns
+    assert raw.loc[0, "depth"] == raw.loc[0, "depth_m"] == 1.2
+    assert raw.loc[0, "raw_depth_m"] == 99.0
+    assert bool(raw.loc[0, "depth_spike_corrected"])
     assert not (summaries / "particles_compiled_downcast.csv").exists()
     profile = build_profiles(compiled, sampled, config)["number_concentration"]
     small = profile[profile["size_class"].eq("20-50")].iloc[0]
@@ -508,3 +515,107 @@ def test_existing_imports_resolve_to_numbered_steps() -> None:
     assert labeling.build_labeling_dataset is build_labeling_dataset
     numbered = importlib.import_module("holo_pipeline.processing.02_reconstruct_holograms")
     assert numbered.process_one is holoview_processor.process_one
+
+
+def test_depth_despiking_preserves_raw_values_and_uses_strict_threshold() -> None:
+    group = pd.DataFrame({
+        "timestamp": pd.date_range("2026-10-21", periods=7, freq="s", tz="UTC"),
+        "frame_number": range(7),
+        "frame": [f"072-{i:04d}" for i in range(7)],
+        "depth_m": [5.0, 5.0, 7.0, 5.0, 8.0, 5.0, 5.0],
+    })
+    corrected = _mark_downcast(group, 1, depth_spike_threshold_m=2.0, depth_spike_window_frames=7)
+    assert corrected["raw_depth_m"].tolist() == group["depth_m"].tolist()
+    assert corrected["depth_m"].tolist() == [5, 5, 7, 5, 5, 5, 5]
+    assert corrected["depth_spike_corrected"].tolist() == [False, False, False, False, True, False, False]
+    assert corrected.loc[corrected["is_downcast"], "frame"].iloc[-1] == "072-0002"
+    uncorrected = _mark_downcast(group, 1)
+    assert uncorrected["depth_m"].tolist() == group["depth_m"].tolist()
+
+
+def test_depth_despiking_prevents_clustered_upcast_spikes_moving_turnaround() -> None:
+    depths = np.r_[np.arange(0, 10.5, 0.5), np.arange(10, 0, -0.5)]
+    depths[27:30] += 50
+    group = pd.DataFrame({
+        "timestamp": pd.date_range("2026-10-21", periods=len(depths), freq="s", tz="UTC"),
+        "frame_number": range(len(depths)),
+        "frame": [f"072-{i:04d}" for i in range(len(depths))],
+        "depth_m": depths,
+    })
+    corrected = _mark_downcast(group, 5, 2.0, 11)
+    assert corrected.loc[27:29, "depth_spike_corrected"].all()
+    assert corrected["smoothed_depth_m"].max() <= 10
+    assert corrected["turnaround_sequence"].iloc[0] < 27
+
+
+def test_cached_reindex_uses_original_sensor_depth_without_opening_pgms(tmp_path, monkeypatch) -> None:
+    from holo_pipeline.pre_processing import metadata
+    from holo_pipeline.config import FilterConfig
+
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    rows = []
+    for number, depth in enumerate([10, 10, 80, 10, 10]):
+        path = raw / f"072-{number:04d}.pgm"
+        path.touch()
+        rows.append({"raw_path": str(path.resolve()), "frame": path.stem,
+                     "frame_number": number, "cast_id": "072", "depth_m": depth,
+                     "timestamp": f"2026-10-21T00:00:0{number}Z", "metadata_error": ""})
+    dep = DeploymentConfig(raw, "test", "site", "20261021", "1788")
+    config = WorkflowConfig([dep], filters=FilterConfig(depth_spike_threshold_m=2,
+        depth_spike_window_frames=5), processed_root=tmp_path / "processed",
+        figure_root=tmp_path / "figures")
+
+    def unexpected_read(*args):
+        raise AssertionError("Cached reindex must not download or read PGMs")
+
+    monkeypatch.setattr(metadata, "read_pgm_metadata", unexpected_read)
+    first = metadata.index_deployment(config, dep, progress=lambda _: None, cached_metadata=pd.DataFrame(rows))
+    second = metadata.index_deployment(config, dep, progress=lambda _: None, cached_metadata=first)
+    assert first["depth_m"].tolist() == second["depth_m"].tolist() == [10] * 5
+    assert second.loc[2, "raw_depth_m"] == 80
+    assert len(pd.read_csv(config.summaries_dir(dep) / "depth_corrections.csv")) == 1
+
+
+def test_manual_artifact_exclusion_preserves_detection_and_reason(tmp_path) -> None:
+    from holo_pipeline.analysis import apply_manual_exclusions
+
+    particles = pd.DataFrame({"frame": ["071-2332", "071-2332"], "roi_index": [9, 10]})
+    path = tmp_path / "manual_artifact_exclusions.csv"
+    pd.DataFrame([{"frame": "071-2332", "roi_index": 10, "reason": "bubble_like_concentric_rings"}]).to_csv(path, index=False)
+    result = apply_manual_exclusions(particles, path, progress=lambda _: None)
+    assert len(result) == len(particles)
+    assert result["artifact_keep"].tolist() == [True, False]
+    assert result["artifact_frame_burst"].tolist() == [False, False]
+    assert result.loc[1, "artifact_manual_exclusion"]
+    assert result.loc[1, "artifact_reason"] == "manual_review:bubble_like_concentric_rings"
+
+
+def test_manual_artifact_review_rejects_an_unmatched_identity(tmp_path) -> None:
+    from holo_pipeline.analysis import apply_manual_exclusions
+
+    particles = pd.DataFrame({"frame": ["071-2332"], "roi_index": [10]})
+    path = tmp_path / "manual_artifact_exclusions.csv"
+    pd.DataFrame([{"frame": "071-2332", "roi_index": 99, "reason": "bubble"}]).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="exactly one detection"):
+        apply_manual_exclusions(particles, path, progress=lambda _: None)
+
+
+def test_analysis_can_refresh_complete_saved_measurements_without_frame_reads(tmp_path, monkeypatch) -> None:
+    from holo_pipeline import analysis
+
+    config, dep, particles, frames = _synthetic_tables(tmp_path)
+    config.analysis.ecotaxa_export_enabled = False
+
+    def unexpected_compile(*args):
+        raise AssertionError("Refreshing complete saved tables must not re-read frame CSVs")
+
+    monkeypatch.setattr(analysis, "compile_particles", unexpected_compile)
+    monkeypatch.setattr(analysis, "extract_ranked_particles", lambda *args: pd.DataFrame())
+    monkeypatch.setattr(analysis, "plot_profile_suite", lambda *args: None)
+    monkeypatch.setattr(analysis, "plot_largest_particle_images", lambda *args: None)
+    monkeypatch.setattr(analysis, "plot_particle_size_solidity_images", lambda *args: None)
+    result = analysis.analyze_deployment(config, dep, progress=lambda _: None, compiled_tables=(particles, frames))
+    assert result["manifest"]["n_particles"] == 4
+    assert result["manifest"]["n_retained_frames"] == 3
+    assert (config.summaries_dir(dep) / "analysis_run.json").exists()

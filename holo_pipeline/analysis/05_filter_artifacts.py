@@ -265,3 +265,54 @@ def classify_artifacts(
         f"{int(result['artifact_flag'].sum()):,}/{len(result):,} detections."
     )
     return result
+
+
+def apply_manual_exclusions(
+    particles: pd.DataFrame,
+    exclusions_path: Path,
+    progress: Progress = print,
+) -> pd.DataFrame:
+    """Apply reviewed exclusions by frame/ROI identity, preserving every detection."""
+    result = particles.copy()
+    result["artifact_manual_exclusion"] = False
+    result["artifact_manual_reason"] = ""
+    if not exclusions_path.exists():
+        return result
+    reviews = pd.read_csv(exclusions_path, dtype={"frame": str}, keep_default_na=False)
+    required = {"frame", "roi_index", "reason"}
+    if not required.issubset(reviews.columns):
+        raise ValueError(f"Manual exclusions require columns: {sorted(required)}")
+    indices = pd.to_numeric(reviews["roi_index"], errors="raise")
+    if ((indices < 0) | (indices != indices.astype(int))).any():
+        raise ValueError("Manual exclusion ROI indices must be non-negative integers")
+    reviews["roi_index"] = indices.astype(int)
+    if reviews.duplicated(["frame", "roi_index"]).any():
+        raise ValueError("Manual exclusions contain duplicate frame/ROI identities")
+    if reviews["reason"].str.strip().eq("").any():
+        raise ValueError("Every manual exclusion needs a review reason")
+    for column, default in (
+        ("artifact_flag", False), ("artifact_keep", True),
+        ("artifact_reason", "retained"), ("artifact_frame_burst", False),
+    ):
+        if column not in result:
+            result[column] = default
+    # Resolve identities, never rank numbers: ranks change when particles are excluded.
+    for review in reviews.itertuples(index=False):
+        match = result["frame"].astype(str).eq(review.frame) & result["roi_index"].eq(
+            review.roi_index
+        )
+        if int(match.sum()) != 1:
+            raise ValueError(
+                f"Manual exclusion must match exactly one detection: "
+                f"{review.frame} ROI {review.roi_index}"
+            )
+        label = "manual_review:" + str(review.reason).strip()
+        previous = result.loc[match, "artifact_reason"].iloc[0]
+        reason = label if previous == "retained" else f"{previous};{label}"
+        result.loc[match, "artifact_manual_exclusion"] = True
+        result.loc[match, "artifact_manual_reason"] = str(review.reason).strip()
+        result.loc[match, "artifact_flag"] = True
+        result.loc[match, "artifact_keep"] = False
+        result.loc[match, "artifact_reason"] = reason
+    progress(f"Applied {len(reviews):,} reviewed particle exclusions from {exclusions_path}")
+    return result

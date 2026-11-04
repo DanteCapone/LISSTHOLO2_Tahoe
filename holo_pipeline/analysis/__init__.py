@@ -20,6 +20,7 @@ profiles = import_module(".06_calculate_profiles", __name__)
 images = import_module(".07_particle_images", __name__)
 plots = import_module(".08_plot_results", __name__)
 classify_artifacts = artifacts.classify_artifacts
+apply_manual_exclusions = artifacts.apply_manual_exclusions
 build_profiles = profiles.build_profiles
 export_analysis_tables = profiles.export_analysis_tables
 extract_ranked_particles = images.extract_ranked_particles
@@ -35,9 +36,22 @@ def analyze_deployment(
     config: WorkflowConfig,
     deployment: DeploymentConfig,
     progress: Progress = print,
+    *,
+    compiled_tables: tuple[pd.DataFrame, pd.DataFrame] | None = None,
 ) -> dict[str, object]:
     # Read the processing outputs, then run Steps 05-08 in their numbered order.
-    all_particles, all_frames = compile_particles(config, deployment, progress)
+    if compiled_tables is None:
+        all_particles, all_frames = compile_particles(config, deployment, progress)
+    else:
+        # Metadata/QC-only refreshes can reuse the complete, audited measurements.
+        # The caller must supply all detections and their processed-frame table.
+        all_particles, all_frames = (table.copy() for table in compiled_tables)
+        if all_particles.duplicated(["frame", "roi_index"]).any():
+            raise ValueError("Compiled measurements contain duplicate frame/ROI identities")
+        if not set(all_particles["frame"]).issubset(set(all_frames["frame"])):
+            raise ValueError("Compiled particles reference frames absent from the frame table")
+    manual_exclusions = config.summaries_dir(deployment) / "manual_artifact_exclusions.csv"
+    qc_enabled = config.analysis.artifact_filter_enabled or manual_exclusions.exists()
     if config.analysis.artifact_filter_enabled:
         all_particles = classify_artifacts(
             all_particles,
@@ -55,6 +69,8 @@ def analyze_deployment(
             ),
             progress=progress,
         )
+    if qc_enabled:
+        all_particles = apply_manual_exclusions(all_particles, manual_exclusions, progress)
         particles = all_particles[all_particles["artifact_keep"]].copy()
         burst_frames = set(
             all_particles.loc[all_particles["artifact_frame_burst"], "frame"].astype(str)
@@ -75,12 +91,12 @@ def analyze_deployment(
         particles,
         frames,
         profiles,
-        all_particles=all_particles if config.analysis.artifact_filter_enabled else None,
-        all_frames=all_frames if config.analysis.artifact_filter_enabled else None,
+        all_particles=all_particles if qc_enabled else None,
+        all_frames=all_frames if qc_enabled else None,
     )
     selection = extract_ranked_particles(config, deployment, particles, progress)
     artifact_selection = pd.DataFrame()
-    if config.analysis.artifact_filter_enabled:
+    if qc_enabled:
         rejected = all_particles[~all_particles["artifact_keep"]].copy()
         if not rejected.empty:
             artifact_selection = extract_ranked_particles(
@@ -140,8 +156,16 @@ def analyze_deployment(
         ),
         "size_edges_um": config.analysis.size_edges_um,
         "depth_bin_m": config.analysis.depth_bin_m,
+        "depth_spike_threshold_m": config.filters.depth_spike_threshold_m,
+        "depth_spike_window_frames": config.filters.depth_spike_window_frames,
         "aggregate_cutoff_um": config.analysis.aggregate_cutoff_um,
         "artifact_filter_enabled": config.analysis.artifact_filter_enabled,
+        "manual_artifact_exclusions_path": (
+            str(manual_exclusions.resolve()) if manual_exclusions.exists() else None
+        ),
+        "n_manual_artifact_exclusions": int(
+            all_particles.get("artifact_manual_exclusion", pd.Series(False, index=all_particles.index)).sum()
+        ),
         "artifact_filter_settings": {
             "edge_margin_px": config.analysis.artifact_edge_margin_px,
             "minimum_frame_roi_count_threshold": (

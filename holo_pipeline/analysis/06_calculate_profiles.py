@@ -153,6 +153,8 @@ def export_analysis_tables(
             "artifact_edge",
             "artifact_frame_burst",
             "artifact_reconstruction_texture",
+            "artifact_manual_exclusion",
+            "artifact_manual_reason",
             "artifact_flag",
             "artifact_reason",
             "artifact_keep",

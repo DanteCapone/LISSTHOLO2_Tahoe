@@ -202,6 +202,8 @@ def process_one(
     step_z_mm: float,
     depth_min_m: float,
     fft_workers: int,
+    *,
+    depth_override_m: float | None = None,
 ) -> str:
     """Process one PGM and write its ROI table and focused mosaic."""
     import pandas as pd
@@ -220,6 +222,9 @@ def process_one(
         interactive=False,
     )
     processor.read_pgm_metadata(str(image))
+    raw_depth_m = processor.metadata["depth"]
+    if depth_override_m is not None:
+        processor.metadata["depth"] = float(depth_override_m)
     if processor.metadata["depth"] <= depth_min_m:
         pd.DataFrame().to_csv(output_csv, index=False)
         return f"depth-skip ({processor.metadata['depth']:.2f} m)"
@@ -254,6 +259,7 @@ def process_one(
     table = pd.DataFrame(_props_to_dict(regions, properties=ROI_PROPERTIES))
     # 02.5 Attach instrument metadata and save this frame's particle measurements.
     table["depth"] = processor.metadata["depth"]
+    table["raw_depth_m"] = raw_depth_m
     table["temp"] = processor.metadata["temp"]
     table["timestamp"] = processor.metadata["timestamp"]
     table.to_csv(output_csv, index=False)

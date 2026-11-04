@@ -11,7 +11,9 @@
   ],
   "filters": {
     "surface_exclusion_m": 1.0,
-    "turnaround_smoothing_frames": 5
+    "turnaround_smoothing_frames": 5,
+    "depth_spike_threshold_m": 2.0,
+    "depth_spike_window_frames": 11
   },
   "processing": {
     "min_z_mm": 0.0,

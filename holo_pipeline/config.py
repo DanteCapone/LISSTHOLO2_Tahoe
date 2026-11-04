@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from dataclasses import asdict, dataclass, field
@@ -87,12 +88,22 @@ class DeploymentConfig:
 class FilterConfig:
     surface_exclusion_m: float = 1.0
     turnaround_smoothing_frames: int = 5
+    # Optional depth despiking is applied before downcast selection and binning.
+    depth_spike_threshold_m: float | None = None
+    depth_spike_window_frames: int = 11
 
     def validate(self) -> None:
         if self.surface_exclusion_m < 0:
             raise ValueError("surface_exclusion_m must be >= 0")
         if self.turnaround_smoothing_frames < 1:
             raise ValueError("turnaround_smoothing_frames must be >= 1")
+        if self.depth_spike_threshold_m is not None and (
+            not math.isfinite(self.depth_spike_threshold_m)
+            or self.depth_spike_threshold_m <= 0
+        ):
+            raise ValueError("depth_spike_threshold_m must be null or finite and > 0")
+        if self.depth_spike_window_frames < 3 or self.depth_spike_window_frames % 2 != 1:
+            raise ValueError("depth_spike_window_frames must be an odd integer >= 3")
 
 
 @dataclass

@@ -115,6 +115,11 @@ def main() -> int:
         if args.stage == "all":
             run_stage(config, "index", deployments)
             run_stage(config, "process", deployments)
+        else:
+            # Refresh selection/metadata just as Python analysis does, so R and
+            # EcoTaxa read the same complete measurements for this configuration.
+            for deployment in deployments:
+                compile_deployment(config, deployment)
         _run_r_analysis(args.config, deployments, args.rscript)
         if config.analysis.ecotaxa_export_enabled:
             for deployment in deployments:

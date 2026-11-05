@@ -708,9 +708,12 @@ def test_r_cli_analysis_does_not_run_python_plots(tmp_path, monkeypatch) -> None
     monkeypatch.setattr(workflow, "parse_args", lambda: SimpleNamespace(config=tmp_path / "config.json",
         only=[], stage="analyze", analysis_language="r", rscript=None))
     monkeypatch.setattr(workflow, "load_config", lambda _: config)
+    compiled = []
+    monkeypatch.setattr(workflow, "compile_deployment", lambda cfg, dep: compiled.append(dep))
     monkeypatch.setattr(workflow, "_run_r_analysis", lambda *args: calls.append(args))
     def no_python_analysis(*args):
         raise AssertionError("The R analysis engine must not invoke Python analysis")
     monkeypatch.setattr(workflow, "run_stage", no_python_analysis)
     assert workflow.main() == 0
     assert calls[0][1] == [deployment]
+    assert compiled == [deployment]

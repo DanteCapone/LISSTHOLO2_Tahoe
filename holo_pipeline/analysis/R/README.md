@@ -23,7 +23,9 @@ lisst-holo configs/my_deployment.json --stage analyze --analysis-language r
 
 If Rscript is not on PATH, add `--rscript "C:/Program Files/R/R-4.5.1/bin/Rscript.exe"`.
 The R analysis switch keeps EcoTaxa packaging in Python, using the existing
-stable object IDs. Direct R scripts calculate analysis products only:
+stable object IDs. It refreshes the compiled tables before R runs so statistics
+and EcoTaxa use the same configuration and frame selection.
+Direct R scripts calculate analysis products only:
 
 ```sh
 Rscript holo_pipeline/analysis/R/run_analysis.R configs/my_deployment.json

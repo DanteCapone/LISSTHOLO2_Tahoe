@@ -26,7 +26,7 @@ The last command downloads a version of
 the three Tahoe compatibility/image-processing changes used in this workflow,
 and saves it in the ignored `holo_processing/` folder. See
 [dependency details](docs/holoview_dependency.md). Python needs Tkinter for
-HoloView and the desktop GUI; Conda includes it on Windows.
+HoloView; Conda includes it on Windows.
 
 ## 2. Process a deployment
 
@@ -60,13 +60,35 @@ The current Tahoe defaults use depths >1 m through turnaround, 0-50 mm optical
 reconstruction at 0.5 mm spacing, 1 m profile bins, size classes of 20-50,
 50-100, 100-200, and >200 micrometers, and 0.001855 L sampled per hologram.
 
+## Analysis in R and R Markdown
+
+Particle analysis now has separate `R/` and `python/` implementations. The
+desktop GUI and its launchers have been removed. Python remains the default
+analysis engine for existing CLI jobs; select R explicitly:
+
+```bash
+lisst-holo configs/my_deployment.json --stage analyze --analysis-language r
+Rscript holo_pipeline/analysis/R/render_analysis.R configs/my_deployment.json
+```
+
+The R workflow reads the complete compiled particle/frame CSVs, keeps all ROIs,
+and reproduces the Python profile statistics and rankings. It writes separate
+R tables, image crops and PNG/PDF figures, plus a self-contained HTML report.
+Python continues to handle PGM reconstruction and EcoTaxa packaging.
+
+See the [R setup and report instructions](holo_pipeline/analysis/R/README.md)
+and the parameterized [R Markdown source](holo_pipeline/analysis/R/analysis.Rmd).
+Run R regression checks with
+`Rscript holo_pipeline/analysis/R/tests/test_analysis.R --render`.
+
 ## 3. Files and outputs
 
 | Folder | Purpose |
 |---|---|
 | `holo_pipeline/pre_processing/` | Step 01: metadata, session/downcast selection, QC |
 | `holo_pipeline/processing/` | Steps 02-04: reconstruction, frame processing, compiled CSV |
-| `holo_pipeline/analysis/` | Steps 06-09: all-ROI statistics, plots, optional manual classification |
+| `holo_pipeline/analysis/python/` | Python particle statistics, plots and optional manual classification |
+| `holo_pipeline/analysis/R/` | R statistics, ranked images, plots and R Markdown reports |
 | `holo_pipeline/ecotaxa/` | Step 10: object metadata, image crops, typed TSVs, ZIPs |
 | `configs/` | Example and LTP/MLTP deployment configurations |
 | `tests/` | Synthetic metadata, concentration, plotting, and export tests |

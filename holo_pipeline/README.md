@@ -1,7 +1,8 @@
 # HOLO pipeline stage map
 
 Read the numbered implementation files in this order. Run deployments through
-`lisst-holo` or the GUI so configuration, paths, and resume behavior stay consistent.
+`lisst-holo` so configuration, paths, and resume behavior stay consistent.
+Particle analysis is available in [R](analysis/R/README.md) and [Python](analysis/python/).
 
 | Folder | File | Responsibility |
 |---|---|---|
@@ -9,11 +10,15 @@ Read the numbered implementation files in this order. Run deployments through
 | `processing` | [02_reconstruct_holograms.py](processing/02_reconstruct_holograms.py) | Correct backgrounds, reconstruct optical planes, detect/focus particles, measure each frame. |
 | `processing` | [03_process_frames.py](processing/03_process_frames.py) | Run selected frames serially, resume completed work, checkpoint status, release Box cache. |
 | `processing` | [04_compile_particles.py](processing/04_compile_particles.py) | Join per-frame measurements and save the unfiltered compiled particle CSV and processed-frame table. |
-| `analysis` | [05_filter_artifacts.py](analysis/05_filter_artifacts.py) | Historical stand-alone diagnostics; excluded from routine pipeline execution. |
-| `analysis` | [06_calculate_profiles.py](analysis/06_calculate_profiles.py) | Calculate concentration, size/solidity statistics, relative abundance, and large-particle profiles. |
-| `analysis` | [07_particle_images.py](analysis/07_particle_images.py) | Rank all detected particles by size, crop the largest, and assemble contact sheets. |
-| `analysis` | [08_plot_results.py](analysis/08_plot_results.py) | Draw profiles, size distributions, depth/image plots, and size-versus-solidity plots. |
-| `analysis` | [09_manual_classification.py](analysis/09_manual_classification.py) | Optionally build a crop library and label folders for manual classification. |
+| `analysis/python` | [05_filter_artifacts.py](analysis/python/05_filter_artifacts.py) | Historical stand-alone diagnostics; excluded from routine pipeline execution. |
+| `analysis/python` | [06_calculate_profiles.py](analysis/python/06_calculate_profiles.py) | Calculate concentration, size/solidity statistics, relative abundance, and large-particle profiles. |
+| `analysis/python` | [07_particle_images.py](analysis/python/07_particle_images.py) | Rank all detected particles by size, crop the largest, and assemble contact sheets. |
+| `analysis/python` | [08_plot_results.py](analysis/python/08_plot_results.py) | Draw profiles, size distributions, depth/image plots, and size-versus-solidity plots. |
+| `analysis/python` | [09_manual_classification.py](analysis/python/09_manual_classification.py) | Optionally build a crop library and label folders for manual classification. |
+| `analysis/R` | [06_calculate_profiles.R](analysis/R/06_calculate_profiles.R) | R equivalents of the complete-ROI profile statistics. |
+| `analysis/R` | [07_particle_images.R](analysis/R/07_particle_images.R) | R rankings, focused-mosaic crops and contact sheets. |
+| `analysis/R` | [08_plot_results.R](analysis/R/08_plot_results.R) | R profiles, distributions and particle-image figures. |
+| `analysis/R` | [analysis.Rmd](analysis/R/analysis.Rmd) | Parameterized, self-contained report with tables, figures and provenance. |
 | `ecotaxa` | [10_export_ecotaxa.py](ecotaxa/10_export_ecotaxa.py) | Compile object metadata, crop all detected ROIs, and write EcoTaxa TSVs and ZIPs. |
 | `ecotaxa` | [11_prepare_review_addon.py](ecotaxa/11_prepare_review_addon.py) | Historical optional add-on utility; routine exports already include every ROI with its original ID. |
 
@@ -78,7 +83,7 @@ separate, unannotated review objects while retaining your existing
 EcoTaxa objects, prepare an artifact-only add-on from those complete ZIPs:
 
 ```powershell
-lisst-holo-addon processed_data/ecotaxa_uploads `
+lisst-holo-addon archived_complete_exports `
   --output processed_data/ecotaxa_artifact_addons
 ```
 
@@ -98,8 +103,9 @@ all source ROIs, including retained detections.
 
 ## Entry points and existing imports
 
-`workflow.py` routes CLI stages, `config.py` holds shared settings, and `gui.py`
-provides the desktop interface. The analysis package's `__init__.py` contains
+`workflow.py` routes CLI stages and `config.py` holds shared settings. The GUI
+and its launchers have been removed. Choose R with `--analysis-language r`; use
+`analysis/R/render_analysis.R` or RStudio to render the R Markdown report. The analysis package's `__init__.py` contains
 the analysis/comparison orchestration.
 
 Each stage package exposes readable imports, such as

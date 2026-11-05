@@ -15,10 +15,10 @@ from ..ecotaxa import export_ecotaxa_rois
 from ..processing import compile_particles
 
 # The numbered files hold the scientific steps; this package coordinates them.
-artifacts = import_module(".05_filter_artifacts", __name__)
-profiles = import_module(".06_calculate_profiles", __name__)
-images = import_module(".07_particle_images", __name__)
-plots = import_module(".08_plot_results", __name__)
+artifacts = import_module(".python.05_filter_artifacts", __name__)
+profiles = import_module(".python.06_calculate_profiles", __name__)
+images = import_module(".python.07_particle_images", __name__)
+plots = import_module(".python.08_plot_results", __name__)
 classify_artifacts = artifacts.classify_artifacts
 apply_manual_exclusions = artifacts.apply_manual_exclusions
 build_profiles = profiles.build_profiles

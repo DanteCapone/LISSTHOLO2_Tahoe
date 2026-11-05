@@ -1,4 +1,4 @@
-"""Configuration models shared by the CLI, desktop GUI, and notebook."""
+"""Configuration models shared by the CLI, R analysis, and notebook."""
 
 from __future__ import annotations
 

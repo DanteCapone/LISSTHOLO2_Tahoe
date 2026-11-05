@@ -1,0 +1,131 @@
+---
+title: "HOLO particle analysis"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    self_contained: true
+params:
+  configs:
+    - "../../../configs/ltp_1782_058_0p5mm_resume.json"
+    - "../../../configs/ltp_1784_1785_0p5mm.json"
+    - "../../../configs/20261021_ltp_1788.json"
+  only: null
+  make_images: true
+  top_n: 50
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.width = 12, fig.height = 7)
+source("run_analysis.R")
+config_paths <- vapply(params$configs, function(path) holo_resolve_path(path, holo_source_dir), character(1))
+results <- holo_run_analysis(config_paths, only = params$only,
+  make_images = params$make_images, top_n = params$top_n)
+summary_table <- dplyr::bind_rows(lapply(results, function(result) data.frame(
+  Deployment = result$deployment$label, ROIs = nrow(result$particles),
+  Processed_frames = nrow(result$frames),
+  Selected_frames = result$manifest$n_selected_frames,
+  Sampled_volume_L = nrow(result$frames) * result$options$hologram_volume_l,
+  Below_first_size_class = sum(is.na(result$particles$size_class)),
+  Above_aggregate_threshold = sum(result$particles$equivalent_diameter_area > result$options$aggregate_cutoff_um),
+  Crop_failures = result$manifest$n_crop_failures)))
+show_image <- function(path) {
+  cat('\n\n<img src="', knitr::image_uri(path), '" alt="', basename(path),
+      '" style="max-width:100%;height:auto;">\n\n', sep = "")
+}
+```
+
+# Data and analysis settings
+
+This report reads the complete compiled particle measurements and processed-frame
+tables produced by the Python processing stages. R calculates the statistics,
+rankings, image crops, and figures. Every detected ROI stays in the particle
+tables. Automatic artifact rejection and manual exclusion lists are not applied.
+
+```{r counts}
+knitr::kable(summary_table, digits = 4)
+settings <- dplyr::bind_rows(lapply(results, function(result) data.frame(
+  Deployment = result$deployment$label,
+  Depth_bin_m = result$options$depth_bin_m,
+  Hologram_volume_L = result$options$hologram_volume_l,
+  Size_edges_um = paste(result$options$size_edges_um, collapse = ", "),
+  Aggregate_cutoff_um = result$options$aggregate_cutoff_um)))
+knitr::kable(settings)
+```
+
+Empty processed holograms contribute to sampled volume; unprocessed holograms
+do not. Configured size classes include their upper boundaries, with the lowest
+boundary included. Objects below the first size boundary remain in the exported
+particle table and image ranking, but do not enter size-class profiles. Depths
+come from the compiled frame metadata, including any earlier depth correction.
+
+# Depth profiles
+
+Concentration is the number of particles divided by the number of processed
+holograms times the configured volume per hologram. Size and solidity use sample
+standard deviations and standard errors. Relative abundance is calculated within
+each depth bin among the configured size classes. Stars identify the configured
+large-particle threshold; they are not a confirmed biological classification.
+
+```{r profiles, results='asis'}
+for (result in results) {
+  cat("\n## ", result$deployment$label, "\n\n", sep = "")
+  for (metric in c("number_concentration", "mean_size", "mean_solidity", "relative_abundance")) {
+    path <- file.path(result$plots_dir, paste0(metric, "_profiles_by_size_facet.png"))
+    cat("\n\n")
+    show_image(path)
+  }
+}
+```
+
+# Particle distributions and largest objects
+
+The crops below come from the existing focused mosaics. Their source frame and
+zero-based ROI index are retained in each selection manifest. This report does
+not independently validate reconstruction focus or establish that an apparent
+aggregate is physically connected. The separate through-focus QC viewers can be
+used for that inspection.
+
+```{r images, results='asis'}
+for (result in results) {
+  cat("\n## ", result$deployment$label, "\n\n", sep = "")
+  show_image(file.path(result$plots_dir, "particle_size_distribution.png"))
+  if (isTRUE(params$make_images)) {
+    for (path in list.files(result$plots_dir, pattern = "^(largest_particle_images_by_depth|particle_size_vs_solidity).*\\.png$", full.names = TRUE)) {
+      cat("\n\n"); show_image(path)
+    }
+    selected <- result$selection[result$selection$rank <= 10,
+      c("rank", "frame", "roi_index", "depth_m", "equivalent_diameter_area", "solidity", "crop_status"), drop = FALSE]
+    print(knitr::kable(selected, digits = 3))
+  }
+}
+```
+
+# Across-deployment comparison
+
+```{r comparison, results='asis'}
+if (length(results) > 1) {
+  for (path in list.files(attr(results, "comparison_dir"), pattern = "\\.png$", full.names = TRUE)) {
+    cat("\n\n"); show_image(path)
+  }
+}
+```
+
+# Files and reproducibility
+
+R writes tables to each deployment's `analysis_R/tables` directory and figures
+to its `R/plots` directory. Original Python analysis products and EcoTaxa object
+IDs are unchanged. EcoTaxa packaging remains a separate Python stage.
+
+```{r provenance}
+knitr::kable(dplyr::bind_rows(lapply(results, function(result) data.frame(
+  Deployment = result$deployment$label,
+  Particle_input = result$manifest$particle_input,
+  Frame_input = result$manifest$frame_input,
+  Tables = result$tables_dir))))
+```
+
+```{r session}
+sessionInfo()
+```

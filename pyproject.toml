@@ -24,7 +24,6 @@ notebook = ["jupyterlab>=4"]
 
 [project.scripts]
 lisst-holo = "holo_pipeline.workflow:main"
-lisst-holo-gui = "holo_pipeline.gui:main"
 lisst-holo-addon = "holo_pipeline.ecotaxa:review_addon_main"
 
 [tool.setuptools.packages.find]
@@ -39,3 +38,9 @@ addopts = "-q"
 line-length = 96
 target-version = "py310"
 
+
+[tool.setuptools.package-data]
+holo_pipeline = ["analysis/R/*.R", "analysis/R/*.Rmd", "analysis/R/*.md", "analysis/R/tests/*.R"]
+
+[tool.setuptools.exclude-package-data]
+holo_pipeline = ["analysis/R/*.knit.md", "analysis/R/*.utf8.md"]

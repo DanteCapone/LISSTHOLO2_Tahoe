@@ -16,8 +16,8 @@ from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from matplotlib.ticker import FuncFormatter
 from PIL import Image, ImageOps
 
-from ..config import AnalysisConfig, slug
-from ..processing import size_labels
+from ...config import AnalysisConfig, slug
+from ...processing import size_labels
 
 
 SIZE_PALETTE = [

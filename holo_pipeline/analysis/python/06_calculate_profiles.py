@@ -9,8 +9,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..config import DeploymentConfig, WorkflowConfig
-from ..processing import (
+from ...config import DeploymentConfig, WorkflowConfig
+from ...processing import (
     GROUP_COLUMNS,
     PARTICLE_COLUMNS,
     add_size_classes,

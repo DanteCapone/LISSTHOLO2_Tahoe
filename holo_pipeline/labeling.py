@@ -1,10 +1,10 @@
-"""Compatibility import; implementation moved to analysis/09_manual_classification.py."""
+"""Compatibility import; implementation moved to analysis/python/09_manual_classification.py."""
 
 import sys
 from importlib import import_module
 
 # Keep existing notebooks, scripts, and in-flight jobs on the same implementation.
-_step = import_module(".analysis.09_manual_classification", __package__)
+_step = import_module(".analysis.python.09_manual_classification", __package__)
 
 if __name__ == "__main__":
     _step.main()

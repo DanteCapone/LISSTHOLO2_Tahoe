@@ -31,3 +31,11 @@ holo_processing/
 .env.*
 .DS_Store
 Thumbs.db
+
+# RStudio and R Markdown generated files
+.Rhistory
+.RData
+.Rproj.user/
+Rplots.pdf
+*.knit.md
+*.utf8.md

@@ -12,7 +12,7 @@ from typing import Callable
 import pandas as pd
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from ..config import DeploymentConfig, WorkflowConfig, slug
+from ...config import DeploymentConfig, WorkflowConfig, slug
 
 
 Progress = Callable[[str], None]

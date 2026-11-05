@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import os
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from .analysis import analyze_deployment, compare_results
 from .config import DeploymentConfig, WorkflowConfig, load_config
-from .ecotaxa import export_existing_analysis
+from .ecotaxa import export_existing_analysis, export_ecotaxa_rois
 from .pre_processing import index_deployment
-from .processing import compile_deployment, process_deployment
+from .processing import compile_deployment, compile_particles, process_deployment
 
 
 def _selected_deployments(
@@ -74,6 +78,11 @@ def parse_args() -> argparse.Namespace:
         default="index",
     )
     parser.add_argument(
+        "--analysis-language", type=str.lower, choices=("python", "r"), default="python",
+        help="Analysis engine; raw PGM processing and EcoTaxa packaging use Python",
+    )
+    parser.add_argument("--rscript", type=Path, help="Optional path to Rscript for the R analysis engine")
+    parser.add_argument(
         "--only",
         action="append",
         default=[],
@@ -82,10 +91,36 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _run_r_analysis(config_path: Path, deployments: list[DeploymentConfig], rscript: Path | None) -> None:
+    """Launch the packaged R analysis without invoking the Python plotting stage."""
+    executable = str(rscript) if rscript else shutil.which("Rscript")
+    if not executable and os.name == "nt":
+        candidates = list((Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "R").glob("R-*/bin/Rscript.exe"))
+        if candidates:
+            executable = str(max(candidates, key=lambda path: tuple(int(value) for value in re.findall(r"\d+", path.parent.parent.name))))
+    if not executable:
+        raise RuntimeError("Rscript was not found. Install R or provide --rscript PATH.")
+    script = Path(__file__).parent / "analysis" / "R" / "run_analysis.R"
+    command = [executable, "--vanilla", str(script), str(config_path.resolve())]
+    for deployment in deployments:
+        command.extend(["--only", deployment.key])
+    subprocess.run(command, check=True)
+
+
 def main() -> int:
     args = parse_args()
     config = load_config(args.config)
     deployments = _selected_deployments(config, args.only)
+    if args.analysis_language == "r" and args.stage in {"analyze", "compare", "all"}:
+        if args.stage == "all":
+            run_stage(config, "index", deployments)
+            run_stage(config, "process", deployments)
+        _run_r_analysis(args.config, deployments, args.rscript)
+        if config.analysis.ecotaxa_export_enabled:
+            for deployment in deployments:
+                particles, _ = compile_particles(config, deployment)
+                export_ecotaxa_rois(config, deployment, particles)
+        return 0
     run_stage(config, args.stage, deployments)
     return 0
 

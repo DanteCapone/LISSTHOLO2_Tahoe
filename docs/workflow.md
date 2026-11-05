@@ -45,17 +45,25 @@ holo_pipeline/
     03_process_frames.py
     04_compile_particles.py
   analysis/
-    05_filter_artifacts.py
-    06_calculate_profiles.py
-    07_particle_images.py
-    08_plot_results.py
-    09_manual_classification.py       # optional
+    python/
+      05_filter_artifacts.py         # historical, inactive
+      06_calculate_profiles.py
+      07_particle_images.py
+      08_plot_results.py
+      09_manual_classification.py    # optional
+    R/
+      06_calculate_profiles.R
+      07_particle_images.R
+      08_plot_results.R
+      run_analysis.R
+      analysis.Rmd
+      render_analysis.R
   ecotaxa/
     10_export_ecotaxa.py
 ```
 
-`workflow.py`, `config.py`, and `gui.py` remain shared entry-point/configuration
-files. The analysis package's `__init__.py` coordinates Steps 05-08 and the
+`workflow.py` and `config.py` provide CLI routing and shared configuration.
+The analysis package's `__init__.py` coordinates Python Steps 06-08 and the
 optional automatic Step 10 export. Step 09 is requested separately.
 
 ## Installation
@@ -96,28 +104,26 @@ $env:HOLOVIEW_SOURCE_DIR = 'C:\path\to\holo_processing\scripts\hologram_processi
 The pipeline also recognizes the historical project layout at
 `../CascadeProjects/windsurf-project/scripts/hologram_processing`.
 
-The GUI defaults its data and output folders to the current project directory.
-Set `HOLO_PROJECT_ROOT` before launching if the code and data workspaces are in
-different locations.
+## R analysis and R Markdown
 
-## Fastest route: desktop app
+Particle analysis is organized into `holo_pipeline/analysis/R/` and
+`holo_pipeline/analysis/python/`. Both implementations retain every ROI and use
+all processed frames in sampled volume. The desktop GUI and launchers are removed.
 
-From the activated environment, run:
+After Python processing finishes, choose the analysis engine:
 
-```powershell
-lisst-holo-gui
+```sh
+lisst-holo configs/my_cast.json --stage analyze --analysis-language r
+lisst-holo configs/my_cast.json --stage analyze --analysis-language python
+Rscript holo_pipeline/analysis/R/render_analysis.R configs/my_cast.json
 ```
 
-On Windows, `launch_gui.ps1` and `launch_gui.bat` provide double-clickable
-launchers. In the app:
-
-1. Choose a raw PGM folder and add the deployment.
-2. Click **01 Index PGMs** and inspect the turnaround QC plot.
-3. Click **02-04 Process + compile**. This is the long-running stage.
-4. Click **05-08 Analyze + plot** to generate profiles and top images.
-
-Use **Run all** only after the settings and turnaround selection have been
-checked. A small test can be run by setting `Max frames` to 5 or 10.
+R provides concentration, size/solidity statistics, relative abundance,
+large-particle profiles, ranked crops/contact sheets, PNG/PDF figures and an
+HTML R Markdown report. R outputs are separate from Python outputs. EcoTaxa
+packaging uses the existing Python export stage and stable original object IDs.
+See the [R instructions](../holo_pipeline/analysis/R/README.md) for dependencies,
+multiple deployments, report parameters and output locations.
 
 ## Reproducible route: configuration + CLI
 

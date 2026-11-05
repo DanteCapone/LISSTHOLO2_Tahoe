@@ -13,7 +13,7 @@ from typing import Iterable
 import pandas as pd
 from PIL import Image
 
-from ..config import DeploymentConfig, WorkflowConfig, load_config, slug
+from ...config import DeploymentConfig, WorkflowConfig, load_config, slug
 
 
 LABEL_CATEGORIES = (

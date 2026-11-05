@@ -621,35 +621,18 @@ def test_analysis_can_refresh_complete_saved_measurements_without_frame_reads(tm
     assert (config.summaries_dir(dep) / "analysis_run.json").exists()
 
 
-def test_gui_preserves_loaded_depth_correction_settings(tmp_path) -> None:
-    from types import SimpleNamespace
-    from holo_pipeline.gui import HoloWorkflowGUI
+def test_config_roundtrip_preserves_depth_correction_settings(tmp_path) -> None:
+    from holo_pipeline.config import load_config, save_config
 
     config, _, _, _ = _synthetic_tables(tmp_path)
     config.filters.depth_spike_threshold_m = 2.0
     config.filters.depth_spike_window_frames = 11
-
-    class Value:
-        def set(self, value):
-            self.value = value
-
-        def get(self):
-            return self.value
-
-    names = ["processed_root", "figure_root", "surface_m", "smoothing_frames",
-             "depth_spike_limit", "depth_spike_window", "size_edges", "depth_bin",
-             "aggregate_cutoff", "aggregate_stars", "top_mosaic", "top_images",
-             "comparison_layout", "artifact_filter", "ecotaxa_export", "ecotaxa_padding",
-             "ecotaxa_zip", "min_z", "max_z", "step_z", "fft_workers", "max_frames",
-             "overwrite", "allow_metadata_errors"]
-    gui = SimpleNamespace(**{name: Value() for name in names})
-    gui._refresh_tree = lambda: None
-    HoloWorkflowGUI._apply_config(gui, config)
-    restored = HoloWorkflowGUI._config(gui)
-    assert restored.filters == config.filters
+    output = tmp_path / "workflow.json"
+    save_config(config, output)
+    assert load_config(output).filters == config.filters
     config.filters.depth_spike_threshold_m = None
-    HoloWorkflowGUI._apply_config(gui, config)
-    assert HoloWorkflowGUI._config(gui).filters.depth_spike_threshold_m is None
+    save_config(config, output)
+    assert load_config(output).filters.depth_spike_threshold_m is None
 
 
 def test_analysis_keeps_all_rois_despite_legacy_flags_and_manual_exclusions(tmp_path, monkeypatch) -> None:
@@ -703,3 +686,31 @@ def test_old_config_cannot_reenable_artifact_exclusion() -> None:
     analysis = AnalysisConfig(artifact_filter_enabled=True)
     analysis.validate()
     assert analysis.artifact_filter_enabled is False
+
+
+def test_r_analysis_runner_uses_packaged_script_and_selected_deployments(tmp_path, monkeypatch) -> None:
+    config, deployment, _, _ = _synthetic_tables(tmp_path)
+    calls = []
+    monkeypatch.setattr(workflow.subprocess, "run", lambda command, **kwargs: calls.append((command, kwargs)))
+    workflow._run_r_analysis(tmp_path / "workflow.json", [deployment], tmp_path / "Rscript")
+    command, options = calls[0]
+    assert command[1] == "--vanilla"
+    assert Path(command[2]).is_file()
+    assert command[-2:] == ["--only", deployment.key]
+    assert options["check"] is True
+
+
+def test_r_cli_analysis_does_not_run_python_plots(tmp_path, monkeypatch) -> None:
+    from types import SimpleNamespace
+    config, deployment, _, _ = _synthetic_tables(tmp_path)
+    config.analysis.ecotaxa_export_enabled = False
+    calls = []
+    monkeypatch.setattr(workflow, "parse_args", lambda: SimpleNamespace(config=tmp_path / "config.json",
+        only=[], stage="analyze", analysis_language="r", rscript=None))
+    monkeypatch.setattr(workflow, "load_config", lambda _: config)
+    monkeypatch.setattr(workflow, "_run_r_analysis", lambda *args: calls.append(args))
+    def no_python_analysis(*args):
+        raise AssertionError("The R analysis engine must not invoke Python analysis")
+    monkeypatch.setattr(workflow, "run_stage", no_python_analysis)
+    assert workflow.main() == 0
+    assert calls[0][1] == [deployment]

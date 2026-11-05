@@ -1,8 +1,9 @@
-"""Step 05: flag likely sensor-edge and reconstruction artifacts.
+"""Historical Step 05: stand-alone artifact diagnostics, outside the active pipeline.
 
 Input: compiled detections and their focused mosaics.
 Output: the same detections with QC flags, image features, and rejection reasons.
-No detection is deleted here; the analysis runner selects artifact_keep rows."""
+No detection is deleted here. Routine analysis no longer invokes this module
+or applies its flags/manual exclusions to particle selection."""
 
 from __future__ import annotations
 

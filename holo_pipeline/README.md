@@ -9,13 +9,13 @@ Read the numbered implementation files in this order. Run deployments through
 | `processing` | [02_reconstruct_holograms.py](processing/02_reconstruct_holograms.py) | Correct backgrounds, reconstruct optical planes, detect/focus particles, measure each frame. |
 | `processing` | [03_process_frames.py](processing/03_process_frames.py) | Run selected frames serially, resume completed work, checkpoint status, release Box cache. |
 | `processing` | [04_compile_particles.py](processing/04_compile_particles.py) | Join per-frame measurements and save the unfiltered compiled particle CSV and processed-frame table. |
-| `analysis` | [05_filter_artifacts.py](analysis/05_filter_artifacts.py) | Flag edge truncation, frame bursts, and reconstruction texture, preserving rejection reasons. |
+| `analysis` | [05_filter_artifacts.py](analysis/05_filter_artifacts.py) | Historical stand-alone diagnostics; excluded from routine pipeline execution. |
 | `analysis` | [06_calculate_profiles.py](analysis/06_calculate_profiles.py) | Calculate concentration, size/solidity statistics, relative abundance, and large-particle profiles. |
-| `analysis` | [07_particle_images.py](analysis/07_particle_images.py) | Crop the largest retained particles and assemble contact sheets. |
+| `analysis` | [07_particle_images.py](analysis/07_particle_images.py) | Rank all detected particles by size, crop the largest, and assemble contact sheets. |
 | `analysis` | [08_plot_results.py](analysis/08_plot_results.py) | Draw profiles, size distributions, depth/image plots, and size-versus-solidity plots. |
 | `analysis` | [09_manual_classification.py](analysis/09_manual_classification.py) | Optionally build a crop library and label folders for manual classification. |
 | `ecotaxa` | [10_export_ecotaxa.py](ecotaxa/10_export_ecotaxa.py) | Compile object metadata, crop all detected ROIs, and write EcoTaxa TSVs and ZIPs. |
-| `ecotaxa` | [11_prepare_review_addon.py](ecotaxa/11_prepare_review_addon.py) | Optionally prepare artifact-only review ZIPs with new IDs and original-ID mappings. |
+| `ecotaxa` | [11_prepare_review_addon.py](ecotaxa/11_prepare_review_addon.py) | Historical optional add-on utility; routine exports already include every ROI with its original ID. |
 
 ## Processing ends at the compiled CSV
 
@@ -28,10 +28,13 @@ Read the numbered implementation files in this order. Run deployments through
 frames are excluded from both particle counts and sampled-volume denominators;
 the console reports partial coverage.
 
-`--stage analyze` uses the selected per-frame measurements to apply QC and
-calculate statistics. It preserves the raw CSV, writes the QC-filtered
-`particles_compiled_downcast.csv`, and saves complete QC records in
-`particles_compiled_downcast_all.csv`. Recompiling frame tables during analysis
+`--stage analyze` calculates statistics from all selected per-frame detections.
+It preserves the raw CSV and writes the same complete detection set to
+`particles_compiled_downcast.csv` and `particles_compiled_downcast_all.csv`.
+Automatic artifact classification, manual artifact exclusions, and artifact-review
+crop generation are disabled, including when older configuration files request them.
+All processed frames, including empty frames, contribute sampled volume.
+Recompiling frame tables during analysis
 also allows existing deployments to be analyzed without reconstructing them.
 
 EcoTaxa exports include all detections with their analysis/QC status. Automatic
@@ -39,7 +42,7 @@ exports run after the analysis figures when `ecotaxa_export_enabled` is true.
 `--stage ecotaxa` exports an existing analysis independently. Step 09 remains
 optional and is available through `python -m holo_pipeline.labeling`.
 
-## Depth spikes and reviewed artifacts
+## Depth spikes and historical artifact reviews
 
 Depth correction is optional. The October 21 LTP configuration uses
 `depth_spike_threshold_m: 2.0` and `depth_spike_window_frames: 11` under
@@ -60,18 +63,18 @@ frames))` accepts complete saved measurements and their processed-frame table.
 Refresh their frame metadata against the corrected manifest first, and supply
 the complete detections rather than a previously filtered subset.
 
-Reviewed artifacts can be recorded in
-`summaries/manual_artifact_exclusions.csv`, with columns `frame`, `roi_index`,
-and `reason`. Analysis requires each entry to match exactly one detection,
-excludes it from retained statistics and rankings, and preserves it with an
-`artifact_manual_exclusion` flag and review reason in the complete table and
-EcoTaxa export. Keep this review CSV with the deployment data when transferring
-or regenerating analyses. Rank numbers are not stable detection identifiers.
+Historical `manual_artifact_exclusions.csv` files and artifact flags no longer
+exclude detections from statistics, rankings, frame volumes, or exports. Keep
+historical review records separately for provenance. Rank numbers are not stable
+detection identifiers. Existing focus-audit viewers remain snapshots of their
+saved selection manifests, independent of newly regenerated particle rankings.
 
 ## Add artifact ROIs while preserving existing annotations
 
-Step 10 includes retained and artifact-flagged detections in each standard ZIP.
-If you want separate, unannotated review objects while retaining your existing
+Step 10 includes every detection in each standard ZIP with stable original IDs.
+Artifact-only add-ons are unnecessary for the current pipeline. The following
+legacy utility can still read archived, flagged exports if you explicitly want
+separate, unannotated review objects while retaining your existing
 EcoTaxa objects, prepare an artifact-only add-on from those complete ZIPs:
 
 ```powershell

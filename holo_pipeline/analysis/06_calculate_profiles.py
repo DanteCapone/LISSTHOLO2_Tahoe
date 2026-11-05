@@ -1,6 +1,6 @@
 """Step 06: calculate depth profiles and export analysis tables.
 
-Input: retained particles and processed frames after Step 05 artifact QC.
+Input: all compiled detections and selected processed downcast frames.
 Output: concentrations, size/solidity statistics, relative abundance, and QC tables.
 """
 
@@ -132,7 +132,8 @@ def export_analysis_tables(
     all_particles: pd.DataFrame | None = None,
     all_frames: pd.DataFrame | None = None,
 ) -> None:
-    # 06.5 Save retained detections, complete QC records, frame counts, and profiles.
+    # 06.5 Save complete detections, frame counts, and profiles. Both particle
+    # CSV names are kept current for existing EcoTaxa/export consumers.
     summaries = config.summaries_dir(deployment)
     summaries.mkdir(parents=True, exist_ok=True)
     particles.assign(size_class=particles["size_class"].astype(str)).to_csv(
@@ -141,50 +142,6 @@ def export_analysis_tables(
     if all_particles is not None:
         complete = all_particles.assign(size_class=all_particles["size_class"].astype(str))
         complete.to_csv(summaries / "particles_compiled_downcast_all.csv", index=False)
-        qc_columns = [
-            "deployment_key",
-            "series_key",
-            "frame",
-            "roi_index",
-            "depth_m",
-            "equivalent_diameter_area",
-            "artifact_frame_roi_count",
-            "artifact_frame_threshold_used",
-            "artifact_edge",
-            "artifact_frame_burst",
-            "artifact_reconstruction_texture",
-            "artifact_manual_exclusion",
-            "artifact_manual_reason",
-            "artifact_flag",
-            "artifact_reason",
-            "artifact_keep",
-            "artifact_texture_contrast",
-            "artifact_gradient_rms",
-            "artifact_edge_density",
-            "artifact_gradient_coherence",
-            "artifact_spectral_anisotropy",
-            "artifact_high_frequency_fraction",
-            "artifact_radial_peak_ratio",
-            "artifact_radial_explained_fraction",
-            "artifact_radial_oscillation",
-        ]
-        complete[[column for column in qc_columns if column in complete]].to_csv(
-            summaries / "artifact_classification.csv", index=False
-        )
-        (
-            complete.groupby("artifact_reason", dropna=False)
-            .agg(
-                n_detections=("artifact_keep", "size"),
-                n_frames=("frame", "nunique"),
-                min_depth_m=("depth_m", "min"),
-                max_depth_m=("depth_m", "max"),
-                mean_size_um=("equivalent_diameter_area", "mean"),
-                max_size_um=("equivalent_diameter_area", "max"),
-            )
-            .reset_index()
-            .sort_values("n_detections", ascending=False)
-            .to_csv(summaries / "artifact_qc_summary.csv", index=False)
-        )
     frames.to_csv(summaries / "frames_in_analysis_downcast.csv", index=False)
     if all_frames is not None:
         all_frames.to_csv(summaries / "frames_in_analysis_downcast_all.csv", index=False)

@@ -5,7 +5,7 @@ compiled CSVs, depth profiles, plots, and EcoTaxa import packages.
 
 ```text
 PGMs -> select downcast -> reconstruct/focus particles -> compiled CSV
-     -> artifact QC and statistics -> plots and particle images -> EcoTaxa
+     -> statistics from all ROIs -> plots and particle images -> EcoTaxa
 ```
 
 ## 1. Setup
@@ -43,8 +43,8 @@ lisst-holo configs/my_deployment.json --stage process
 lisst-holo configs/my_deployment.json --stage analyze
 ```
 
-`process` finishes with `particles_compiled_downcast_raw.csv`. `analyze` applies
-artifact QC, calculates profiles, creates plots/crops, and exports EcoTaxa files
+`process` finishes with `particles_compiled_downcast_raw.csv`. `analyze` retains every detected ROI,
+calculates profiles, creates plots/crops, and exports EcoTaxa files
 when enabled in the config. To export an existing analysis independently:
 
 ```bash
@@ -66,7 +66,7 @@ reconstruction at 0.5 mm spacing, 1 m profile bins, size classes of 20-50,
 |---|---|
 | `holo_pipeline/pre_processing/` | Step 01: metadata, session/downcast selection, QC |
 | `holo_pipeline/processing/` | Steps 02-04: reconstruction, frame processing, compiled CSV |
-| `holo_pipeline/analysis/` | Steps 05-09: artifact QC, statistics, plots, optional manual classification |
+| `holo_pipeline/analysis/` | Steps 06-09: all-ROI statistics, plots, optional manual classification |
 | `holo_pipeline/ecotaxa/` | Step 10: object metadata, image crops, typed TSVs, ZIPs |
 | `configs/` | Example and LTP/MLTP deployment configurations |
 | `tests/` | Synthetic metadata, concentration, plotting, and export tests |

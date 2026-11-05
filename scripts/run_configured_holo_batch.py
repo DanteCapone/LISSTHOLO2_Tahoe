@@ -3,7 +3,7 @@
 Example (from the project root, using the holoview Python environment)::
 
     python scripts/run_configured_holo_batch.py \
-        configs/mltp_596_597_598_0p5mm.json
+        holo_pipeline_app/configs/mltp_596_597_598_0p5mm.json
 
 When dehydrate_raw_after_processing is enabled, also return already-indexed
 PGMs to online-only at each 500-frame metadata checkpoint. The raw files stay
@@ -25,11 +25,11 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PROJECT_ROOT))
+sys.path.insert(0, str(PROJECT_ROOT / "holo_pipeline_app"))
 
 from holo_pipeline.analysis import analyze_deployment, compare_results
 from holo_pipeline.config import load_config
-from holo_pipeline.pre_processing import index_deployment, pgm_files
+from holo_pipeline.pre_processing import load_or_index, pgm_files
 from holo_pipeline.processing import (
     _dehydrate_box_file,
     compile_deployment,
@@ -92,7 +92,7 @@ def main() -> None:
 
             # Step 01: index metadata while periodically releasing the Box cache.
             try:
-                indexed = index_deployment(config, deployment, index_progress)
+                indexed = load_or_index(config, deployment, index_progress)
             finally:
                 # Release any final short block, including after a failed index.
                 # This only changes local cache residency, never the Box originals.
@@ -110,7 +110,7 @@ def main() -> None:
             compile_deployment(config, deployment, log)
             item["stage"] = "analyze"
             checkpoint()
-            # Steps 05-08, plus Step 10 when enabled in the analysis configuration.
+            # Steps 06-08 retain every ROI; Step 10 exports the complete detection set.
             results.append(analyze_deployment(config, deployment, log))
             item.update(stage="complete", status="complete")
             checkpoint()

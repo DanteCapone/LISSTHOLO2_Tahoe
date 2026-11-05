@@ -56,7 +56,7 @@ def run_stage(
         for deployment in deployments:
             export_existing_analysis(config, deployment)
     results: list[dict[str, object]] = []
-    # Steps 05-08: apply QC, calculate profiles, and create images and plots.
+    # Steps 06-08: calculate profiles from all ROIs, then create images and plots.
     # Optional EcoTaxa exports still follow the saved analysis configuration.
     if stage in {"analyze", "all", "compare"}:
         for deployment in deployments:

@@ -62,7 +62,6 @@ class HoloWorkflowGUI(tk.Tk):
         self.depth_bin = tk.StringVar(value="1.0")
         self.aggregate_cutoff = tk.StringVar(value="500")
         self.aggregate_stars = tk.BooleanVar(value=True)
-        self.artifact_filter = tk.BooleanVar(value=True)
         self.ecotaxa_export = tk.BooleanVar(value=True)
         self.ecotaxa_padding = tk.StringVar(value="10")
         self.ecotaxa_zip = tk.BooleanVar(value=True)
@@ -142,11 +141,6 @@ class HoloWorkflowGUI(tk.Tk):
             values=("facet", "overlay"),
             state="readonly",
         ).grid(row=4, column=1, sticky="ew", padx=5, pady=3)
-        ttk.Checkbutton(
-            filt,
-            text="Filter edge/reconstruction artifacts",
-            variable=self.artifact_filter,
-        ).grid(row=4, column=2, columnspan=2, sticky="w", padx=5)
         ttk.Checkbutton(
             filt,
             text="Export every ROI for EcoTaxa",
@@ -297,7 +291,6 @@ class HoloWorkflowGUI(tk.Tk):
                 top_mosaic_n=int(self.top_mosaic.get()),
                 top_depth_images_n=int(self.top_images.get()),
                 comparison_layout=self.comparison_layout.get(),
-                artifact_filter_enabled=self.artifact_filter.get(),
                 ecotaxa_export_enabled=self.ecotaxa_export.get(),
                 ecotaxa_crop_padding_px=int(self.ecotaxa_padding.get()),
                 ecotaxa_make_zip=self.ecotaxa_zip.get(),
@@ -327,7 +320,6 @@ class HoloWorkflowGUI(tk.Tk):
         self.top_mosaic.set(str(config.analysis.top_mosaic_n))
         self.top_images.set(str(config.analysis.top_depth_images_n))
         self.comparison_layout.set(config.analysis.comparison_layout)
-        self.artifact_filter.set(config.analysis.artifact_filter_enabled)
         self.ecotaxa_export.set(config.analysis.ecotaxa_export_enabled)
         self.ecotaxa_padding.set(str(config.analysis.ecotaxa_crop_padding_px))
         self.ecotaxa_zip.set(config.analysis.ecotaxa_make_zip)

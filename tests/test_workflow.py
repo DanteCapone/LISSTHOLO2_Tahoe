@@ -650,3 +650,56 @@ def test_gui_preserves_loaded_depth_correction_settings(tmp_path) -> None:
     config.filters.depth_spike_threshold_m = None
     HoloWorkflowGUI._apply_config(gui, config)
     assert HoloWorkflowGUI._config(gui).filters.depth_spike_threshold_m is None
+
+
+def test_analysis_keeps_all_rois_despite_legacy_flags_and_manual_exclusions(tmp_path, monkeypatch) -> None:
+    from holo_pipeline import analysis
+
+    config, dep, particles, frames = _synthetic_tables(tmp_path)
+    # Simulate a saved table and settings from an older, filtered analysis.
+    config.analysis.artifact_filter_enabled = True
+    particles["artifact_keep"] = [True, False, False, True]
+    particles["artifact_flag"] = ~particles["artifact_keep"]
+    particles["artifact_reason"] = ["", "sensor_edge", "frame_roi_burst", ""]
+    frames["artifact_frame_excluded"] = [False, False, True]
+    summaries = config.summaries_dir(dep)
+    summaries.mkdir(parents=True)
+    pd.DataFrame([{"frame": "071-0003", "roi_index": 3, "reason": "bubble"}]).to_csv(
+        summaries / "manual_artifact_exclusions.csv", index=False
+    )
+
+    def no_artifact_review(*args, **kwargs):
+        raise AssertionError("Routine analysis must not classify or reject artifacts")
+
+    monkeypatch.setattr(analysis, "classify_artifacts", no_artifact_review)
+    monkeypatch.setattr(analysis, "apply_manual_exclusions", no_artifact_review)
+    monkeypatch.setattr(analysis, "extract_ranked_particles", lambda *args: pd.DataFrame())
+    monkeypatch.setattr(analysis, "plot_profile_suite", lambda *args: None)
+    monkeypatch.setattr(analysis, "plot_largest_particle_images", lambda *args: None)
+    monkeypatch.setattr(analysis, "plot_particle_size_solidity_images", lambda *args: None)
+    result = analysis.analyze_deployment(
+        config, dep, progress=lambda _: None, compiled_tables=(particles, frames)
+    )
+    assert len(result["particles"]) == 4
+    assert len(result["frames"]) == 3
+    assert result["manifest"]["n_artifacts_removed"] == 0
+    assert result["manifest"]["n_artifact_frames_removed"] == 0
+    assert result["artifact_selection"].empty
+    assert not any(name.startswith("artifact_") for name in result["particles"])
+    assert not any(name.startswith("artifact_") for name in result["frames"])
+    for name in ("particles_compiled_downcast.csv", "particles_compiled_downcast_all.csv"):
+        assert len(pd.read_csv(summaries / name)) == 4
+    assert not (summaries / "artifact_classification.csv").exists()
+    assert not (config.figure_dir(dep) / "artifact_review").exists()
+    export = result["ecotaxa_exports"]["071"]
+    objects = pd.read_csv(export["tsv_path"], sep="\t", skiprows=[1])
+    assert len(objects) == 4
+    assert set(objects["object_analysis_status"]) == {"retained"}
+    concentration = result["profiles"]["number_concentration"]
+    assert concentration.groupby("depth_bin_center_m")["n_holograms"].first().sum() == 3
+
+
+def test_old_config_cannot_reenable_artifact_exclusion() -> None:
+    analysis = AnalysisConfig(artifact_filter_enabled=True)
+    analysis.validate()
+    assert analysis.artifact_filter_enabled is False

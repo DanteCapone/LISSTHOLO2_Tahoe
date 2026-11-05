@@ -39,7 +39,7 @@ def analyze_deployment(
     *,
     compiled_tables: tuple[pd.DataFrame, pd.DataFrame] | None = None,
 ) -> dict[str, object]:
-    # Read the processing outputs, then run Steps 05-08 in their numbered order.
+    # Read complete processing outputs, then run analysis Steps 06-08.
     if compiled_tables is None:
         all_particles, all_frames = compile_particles(config, deployment, progress)
     else:
@@ -50,40 +50,17 @@ def analyze_deployment(
             raise ValueError("Compiled measurements contain duplicate frame/ROI identities")
         if not set(all_particles["frame"]).issubset(set(all_frames["frame"])):
             raise ValueError("Compiled particles reference frames absent from the frame table")
-    manual_exclusions = config.summaries_dir(deployment) / "manual_artifact_exclusions.csv"
-    qc_enabled = config.analysis.artifact_filter_enabled or manual_exclusions.exists()
-    if config.analysis.artifact_filter_enabled:
-        all_particles = classify_artifacts(
-            all_particles,
-            edge_margin_px=config.analysis.artifact_edge_margin_px,
-            frame_roi_count_threshold=config.analysis.artifact_frame_roi_count_threshold,
-            texture_min_diameter_um=config.analysis.artifact_texture_min_diameter_um,
-            texture_edge_density_threshold=(
-                config.analysis.artifact_texture_edge_density_threshold
-            ),
-            texture_high_frequency_threshold=(
-                config.analysis.artifact_texture_high_frequency_threshold
-            ),
-            texture_contrast_threshold=(
-                config.analysis.artifact_texture_contrast_threshold
-            ),
-            progress=progress,
-        )
-    if qc_enabled:
-        all_particles = apply_manual_exclusions(all_particles, manual_exclusions, progress)
-        particles = all_particles[all_particles["artifact_keep"]].copy()
-        burst_frames = set(
-            all_particles.loc[all_particles["artifact_frame_burst"], "frame"].astype(str)
-        )
-        all_frames = all_frames.copy()
-        all_frames["artifact_frame_excluded"] = all_frames["frame"].astype(str).isin(
-            burst_frames
-        )
-        frames = all_frames[~all_frames["artifact_frame_excluded"]].copy()
-    else:
-        particles = all_particles
-        frames = all_frames
-    # Remove rejected burst frames from sampled volume before computing statistics.
+    # Artifact rejection is retired. Ignore legacy flags, settings, and manual
+    # exclusion files when refreshing complete saved measurements.
+    all_particles = all_particles.drop(
+        columns=[name for name in all_particles if name.startswith("artifact_")]
+    )
+    all_frames = all_frames.drop(
+        columns=[name for name in all_frames if name.startswith("artifact_")]
+    )
+    particles = all_particles
+    frames = all_frames
+    # Every processed downcast frame, including empty frames, contributes volume.
     profiles = build_profiles(particles, frames, config)
     export_analysis_tables(
         config,
@@ -91,21 +68,11 @@ def analyze_deployment(
         particles,
         frames,
         profiles,
-        all_particles=all_particles if qc_enabled else None,
-        all_frames=all_frames if qc_enabled else None,
+        all_particles=all_particles,
+        all_frames=all_frames,
     )
     selection = extract_ranked_particles(config, deployment, particles, progress)
     artifact_selection = pd.DataFrame()
-    if qc_enabled:
-        rejected = all_particles[~all_particles["artifact_keep"]].copy()
-        if not rejected.empty:
-            artifact_selection = extract_ranked_particles(
-                config,
-                deployment,
-                rejected,
-                progress,
-                image_root_name="artifact_review",
-            )
     figure_dir = config.figure_dir(deployment)
     plot_profile_suite(
         profiles,
@@ -159,31 +126,10 @@ def analyze_deployment(
         "depth_spike_threshold_m": config.filters.depth_spike_threshold_m,
         "depth_spike_window_frames": config.filters.depth_spike_window_frames,
         "aggregate_cutoff_um": config.analysis.aggregate_cutoff_um,
-        "artifact_filter_enabled": config.analysis.artifact_filter_enabled,
-        "manual_artifact_exclusions_path": (
-            str(manual_exclusions.resolve()) if manual_exclusions.exists() else None
-        ),
-        "n_manual_artifact_exclusions": int(
-            all_particles.get("artifact_manual_exclusion", pd.Series(False, index=all_particles.index)).sum()
-        ),
-        "artifact_filter_settings": {
-            "edge_margin_px": config.analysis.artifact_edge_margin_px,
-            "minimum_frame_roi_count_threshold": (
-                config.analysis.artifact_frame_roi_count_threshold
-            ),
-            "texture_min_diameter_um": (
-                config.analysis.artifact_texture_min_diameter_um
-            ),
-            "texture_edge_density_threshold": (
-                config.analysis.artifact_texture_edge_density_threshold
-            ),
-            "texture_high_frequency_threshold": (
-                config.analysis.artifact_texture_high_frequency_threshold
-            ),
-            "texture_contrast_threshold": (
-                config.analysis.artifact_texture_contrast_threshold
-            ),
-        },
+        "artifact_filter_enabled": False,
+        "roi_retention_policy": "all_compiled_detections",
+        "manual_artifact_exclusions_path": None,
+        "n_manual_artifact_exclusions": 0,
         "top_mosaic_n": config.analysis.top_mosaic_n,
         "top_depth_images_n": config.analysis.top_depth_images_n,
         "ecotaxa_export_enabled": config.analysis.ecotaxa_export_enabled,
@@ -198,7 +144,7 @@ def analyze_deployment(
     progress(
         f"Analysis complete for {deployment.display_label}: "
         f"{manifest['n_particles']:,} retained particles, "
-        f"{manifest['n_artifacts_removed']:,} artifacts removed, "
+        "all detected ROIs retained, "
         f"{manifest['n_aggregates']:,} "
         f">{config.analysis.aggregate_cutoff_um:g} um particles."
     )

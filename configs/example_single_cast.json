@@ -36,13 +36,6 @@
     "top_depth_images_n": 10,
     "comparison_layout": "facet",
     "hologram_volume_l": 0.001855,
-    "artifact_filter_enabled": true,
-    "artifact_edge_margin_px": 20,
-    "artifact_frame_roi_count_threshold": 100,
-    "artifact_texture_min_diameter_um": 100.0,
-    "artifact_texture_edge_density_threshold": 0.6,
-    "artifact_texture_high_frequency_threshold": 0.5,
-    "artifact_texture_contrast_threshold": 0.19,
     "ecotaxa_export_enabled": true,
     "ecotaxa_crop_padding_px": 10,
     "ecotaxa_make_zip": true

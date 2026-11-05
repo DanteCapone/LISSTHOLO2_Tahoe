@@ -142,6 +142,8 @@ class AnalysisConfig:
     top_depth_images_n: int = 10
     comparison_layout: str = "facet"
     hologram_volume_l: float = 50.0 * 7.0 * 5.3 * 1e-6
+    # Legacy keys remain readable for old JSON files; active analysis retains
+    # every compiled ROI and does not run automatic or manual artifact rejection.
     artifact_filter_enabled: bool = False
     artifact_edge_margin_px: int = 20
     artifact_frame_roi_count_threshold: int = 100
@@ -154,6 +156,7 @@ class AnalysisConfig:
     ecotaxa_make_zip: bool = True
 
     def validate(self) -> None:
+        self.artifact_filter_enabled = False
         edges = [float(value) for value in self.size_edges_um]
         if len(edges) < 2 or edges[0] < 0:
             raise ValueError("size_edges_um needs at least two non-negative values")

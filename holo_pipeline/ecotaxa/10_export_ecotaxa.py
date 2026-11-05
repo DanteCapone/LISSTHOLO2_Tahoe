@@ -128,7 +128,7 @@ def _metadata_row(
     frame = str(row["frame"])
     artifact_keep = row.get("artifact_keep")
     if artifact_keep is None or pd.isna(artifact_keep):
-        analysis_status = "not_classified"
+        analysis_status = "retained"
     else:
         analysis_status = "retained" if bool(artifact_keep) else "artifact_filtered"
     artifact_reason = row.get("artifact_reason", "")

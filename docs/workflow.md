@@ -23,9 +23,9 @@ together and compared with the same settings.
    table and one focused mosaic per frame, then compiles the unfiltered
    detections into `particles_compiled_downcast_raw.csv`. Completed frames are
    skipped, so a stopped run can be resumed.
-3. **Analyze and plot** compiles the selected ROI tables, classifies optional
-   sensor-edge and reconstruction artifacts, calculates profiles using the
-   retained processed frames as the sampled-volume denominator, exports every
+3. **Analyze and plot** compiles every detected ROI from the selected frames,
+   calculates profiles using all processed frames as the sampled-volume
+   denominator, exports every
    detected ROI as a cast-level EcoTaxa package, and creates ranked particle
    crops and plots.
 
@@ -60,11 +60,45 @@ optional automatic Step 10 export. Step 09 is requested separately.
 
 ## Installation
 
-Follow the setup commands in the [repository README](../README.md), including
-`python scripts/setup_holoview.py`. The [dependency notes](holoview_dependency.md)
-explain the pinned HoloView version and the Tahoe changes. Set
-`HOLOVIEW_SOURCE_DIR` to use a separate checkout, or `HOLO_PROJECT_ROOT` when raw
-data and output folders live outside the repository.
+Use 64-bit Python 3.10 or newer. The tested Windows environment uses Python
+3.12 and PyOPIA 2.16.
+
+```powershell
+git clone <THIS-REPOSITORY-URL> lisst-holo-pipeline
+cd lisst-holo-pipeline
+
+conda create -n holoview python=3.12 -y
+conda activate holoview
+python -m pip install -e ".[holoview,dev]"
+```
+
+HoloView itself is maintained in the `holo_processing` repository. Clone it as
+a sibling of this repository:
+
+```powershell
+git clone https://github.com/klarrieu/holo_processing.git
+```
+
+```text
+projects/
+  holo_processing/
+    scripts/hologram_processing/HoloView.py
+  lisst-holo-pipeline/
+```
+
+For any other location, set `HOLOVIEW_SOURCE_DIR` to the directory containing
+`HoloView.py`:
+
+```powershell
+$env:HOLOVIEW_SOURCE_DIR = 'C:\path\to\holo_processing\scripts\hologram_processing'
+```
+
+The pipeline also recognizes the historical project layout at
+`../CascadeProjects/windsurf-project/scripts/hologram_processing`.
+
+The GUI defaults its data and output folders to the current project directory.
+Set `HOLO_PROJECT_ROOT` before launching if the code and data workspaces are in
+different locations.
 
 ## Fastest route: desktop app
 
@@ -104,12 +138,13 @@ reconstructing any images, use:
 lisst-holo configs/my_cast.json --stage compile
 ```
 
-Analysis applies artifact QC and writes `particles_compiled_downcast.csv`
-(retained detections) and `particles_compiled_downcast_all.csv` (all detections
-with QC flags). The raw processing CSV is preserved separately.
+Analysis retains every compiled ROI and writes the same complete detections to
+`particles_compiled_downcast.csv` and `particles_compiled_downcast_all.csv`.
+The raw processing CSV is preserved separately. Automatic and manual artifact
+exclusions no longer run, including when older JSON settings request them.
 
 To backfill EcoTaxa packages from an existing retained-particle analysis without
-rerunning plots or artifact classification:
+rerunning plots or statistics:
 
 ```powershell
 lisst-holo configs/my_cast.json --stage ecotaxa
@@ -167,38 +202,27 @@ The JSON configuration keeps scientific choices with each run:
 - `top_mosaic_n`: number of largest crops in the contact sheet, up to 50;
 - `top_depth_images_n`: number of top crops placed on the depth plot, up to 10.
 - `ecotaxa_export_enabled`: crop every detected ROI into an EcoTaxa package,
-  including detections excluded from analysis by artifact QC;
+  using stable original object IDs;
 - `ecotaxa_crop_padding_px`: context pixels retained around each ROI; and
 - `ecotaxa_make_zip`: create an upload-ready ZIP beside each cast export folder.
-- `artifact_filter_enabled`: use the explainable artifact classifier before
-  profiles, plots, and ranked-particle selection;
-- `artifact_edge_margin_px`: reject truncated ROIs this many pixels from an
-  image edge;
-- `artifact_frame_roi_count_threshold`: minimum count for a frame-wide ROI
-  burst. The classifier raises this threshold automatically when the cast has
-  a naturally high median/MAD count;
-- `artifact_texture_min_diameter_um` and the three `artifact_texture_*_threshold`
-  settings: control periodic-fringe detection on larger focused ROIs.
 
-## Artifact classifier
+## ROI retention and historical artifact diagnostics
 
-The analysis stage uses an auditable, rule-based classifier rather than a
-black-box model without training labels. It combines sensor-edge proximity,
-abnormal frame-wide ROI bursts, and repetitive high-frequency texture in the
-focused mosaic. The standard compiled table and plots contain retained
-detections. The complete table is never discarded: each ROI is saved with
-boolean flags, image features, and a semicolon-separated `artifact_reason` in
-`particles_compiled_downcast_all.csv` and `artifact_classification.csv`.
-Frames with a frame-wide ROI burst are also removed from the sampled-volume
-denominator; their metadata remain in `frames_in_analysis_downcast_all.csv`.
-EcoTaxa packages use this complete detection table and include
-`object_analysis_status`, `object_artifact_reason`, and the numeric artifact-QC
-fields so retained and filtered objects can be separated after import.
+Every detected ROI from the selected, processed downcast frames is retained in
+analysis and the standard EcoTaxa export, including putative artifacts and
+objects smaller than the plotted size classes. No automatic artifact classifier,
+manual exclusion CSV, or artifact-review crop stage runs in routine analysis.
+All processed frames, including empty frames, contribute sampled water volume.
+The depth, downcast, valid-measurement, and configured size-class rules still apply.
 
-Thresholds should be validated on representative casts before pooling sites or
-instruments. The ranked contact sheet is a quick visual check; manually labeled
-examples can later be used to replace or calibrate these rules with a supervised
-model.
+The historical classifier and add-on utility remain available for reproducing
+archived work, but they are outside the active pipeline. Standard EcoTaxa ZIPs
+already contain the formerly rejected crops under their original object IDs;
+new-ID review ZIPs are unnecessary for making those ROIs available. Existing
+EcoTaxa annotations remain attached to those original IDs.
+
+See the [stage map](../holo_pipeline/README.md#depth-spikes-and-historical-artifact-reviews)
+for moving-median depth correction and historical review provenance.
 
 ## Outputs
 
@@ -220,8 +244,6 @@ processed_data/<system>/<site>/<YYYYMMDD>/
     particles_compiled_downcast.csv
     particles_compiled_downcast_all.csv
     frames_in_analysis_downcast_all.csv
-    artifact_classification.csv
-    artifact_qc_summary.csv
     *_profiles_*.csv
     analysis_run.json
   ecotaxa/<cast>/
@@ -241,9 +263,6 @@ figures/<system>/<site>/<YYYYMMDD>/
     largest_particle_images_by_depth_<cast>.png
     particle_size_vs_solidity_<cast>.png
   particle_images/<cast>/
-    rois/
-    mosaics/largest_top_<N>.png
-  artifact_review/<cast>/
     rois/
     mosaics/largest_top_<N>.png
 ```
@@ -288,3 +307,5 @@ real hologram.
 python -m pytest
 ```
 
+Before publishing a public repository, choose and add the license appropriate
+for the HoloView and project authors.

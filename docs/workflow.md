@@ -69,7 +69,7 @@ optional automatic Step 10 export. Step 09 is requested separately.
 ## Installation
 
 For the tested Windows environment, use Python 3.12 and PyOPIA 2.19.0.
-Follow the [setup and synthetic example](../README.md#1-setup) to install the
+Follow the [setup and August LTP example](../README.md#1-setup) to install the
 project, prepare HoloView and generate your first plots. Offline setup and
 alternate HoloView source locations are covered in the [dependency guide](holoview_dependency.md).
 

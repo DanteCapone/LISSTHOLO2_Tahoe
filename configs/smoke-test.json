@@ -1,28 +1,27 @@
 {
   "deployments": [
     {
-      "raw_dir": "../examples/synthetic-pgms",
+      "raw_dir": "../examples/august-ltp-1784",
       "system": "tahoe",
-      "site": "smoke",
-      "date": "20260915",
-      "deployment_id": "synthetic",
-      "label": "Synthetic smoke test"
+      "site": "ltp",
+      "date": "20260820",
+      "deployment_id": "1784",
+      "label": "August LTP 1784 - five large-particle frames"
     }
   ],
   "filters": {
-    "surface_exclusion_m": 1.0,
+    "surface_exclusion_m": 1,
     "turnaround_smoothing_frames": 1
   },
   "processing": {
     "min_z_mm": 0,
-    "max_z_mm": 8,
+    "max_z_mm": 50,
     "step_z_mm": 0.5,
-    "fft_workers": 1,
-    "max_frames": 5
+    "fft_workers": 2
   },
   "analysis": {
     "ecotaxa_export_enabled": false
   },
-  "processed_root": "../smoke-output/processed",
-  "figure_root": "../smoke-output/figures"
+  "processed_root": "../august-ltp-output/processed",
+  "figure_root": "../august-ltp-output/figures"
 }

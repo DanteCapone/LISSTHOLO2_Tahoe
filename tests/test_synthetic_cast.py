@@ -6,7 +6,7 @@ from holo_pipeline.pre_processing import index_deployment, load_or_index
 
 def test_bundled_smoke_cast_keeps_whole_and_fractional_timestamps(tmp_path):
     root = Path(__file__).resolve().parents[1]
-    config = load_config(root / "configs" / "smoke-test.json")
+    config = load_config(root / "configs" / "synthetic-test.json")
     config.processed_root = tmp_path / "processed"
     config.figure_root = tmp_path / "figures"
     deployment, = config.deployments

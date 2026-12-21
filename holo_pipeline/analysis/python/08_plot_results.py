@@ -1,7 +1,7 @@
 """Step 08: draw profile, size-distribution, and particle-image plots.
 
 Input: Step 06 profile tables and Step 07 ranked particle images.
-Output: PNG and PDF figures with consistent size-class colors and labels."""
+Output: PNG figures with consistent size-class colors and labels."""
 
 from __future__ import annotations
 
@@ -44,7 +44,6 @@ AGGREGATE_COLOR = "#B2182B"
 def _save(fig: plt.Figure, output: Path) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output.with_suffix(".png"), dpi=300, bbox_inches="tight")
-    fig.savefig(output.with_suffix(".pdf"), bbox_inches="tight")
     plt.close(fig)
 
 

@@ -1,1 +1,1 @@
-/examples/synthetic-pgms/*.pgm binary
+/examples/**/*.pgm binary

@@ -45,44 +45,44 @@ Setup downloads the pinned HoloView source, checks its checksum, and applies
 the Tahoe compatibility and image-processing changes. Conda supplies Tkinter
 on Windows. See the [dependency details](docs/holoview_dependency.md).
 
-## Try the synthetic cast
+## Try the August LTP cast
 
-The [13 example PGMs](examples/synthetic-pgms/) are 256 × 256 grayscale frames
-with computer-generated interference rings and synthetic LISST metadata.
-The [smoke config](configs/smoke-test.json) uses a short 0–8 mm reconstruction
-range. The example exercises selection, focusing, particle measurements and
-plotting. Its depths and concentrations are illustrative.
+This smoke test runs the full pipeline on five real PGMs from the August 20,
+2026 LTP cast (deployment 1784). Each frame contains one of the five largest
+detections in the full downcast, ranked by area-equivalent diameter.
 
-From the repository folder, run all three stages with one command:
+| Full-cast rank | Frame | Diameter (µm) | Depth (m) |
+|---:|---|---:|---:|
+| 1 | 071-0290 | 673 | 125.8 |
+| 2 | 071-0257 | 621 | 111.6 |
+| 3 | 071-0238 | 491 | 103.6 |
+| 4 | 071-0276 | 453 | 119.9 |
+| 5 | 071-0292 | 442 | 126.9 |
+
+From the repository folder, reconstruct and analyze the [five PGMs](examples/august-ltp-1784/)
+at 0.5 mm intervals over 0-50 mm:
 
 ```cmd
 lisst-holo configs/smoke-test.json --stage all
 ```
 
-On the first run, indexing selects nine downcast frames deeper than 1 m.
-Processing reconstructs five of them. The partial-coverage warning accounts
-for the four pending frames. Running `--stage all` again processes those four.
-Use `--stage analyze` to regenerate plots from the frames already processed.
+The example estimates the background from the five supplied frames. The full
+cast used neighboring frames, so individual measurements can differ from the
+reference diameters above. Selection favors large particles, which limits
+interpretation of the example's size distribution and depth profiles.
 
-Open the plot folder in Windows:
-
-```cmd
-explorer "smoke-output\figures\tahoe\smoke\20260915\plots"
-```
-
-Start with `particle_size_distribution.png`, or open the largest-particle image
-plot to see focused crops by depth. [Preview the five-frame size distribution](docs/synthetic-particle-size-distribution.png).
-
-Open the summary tables:
+Open the plots in Windows:
 
 ```cmd
-explorer "smoke-output\processed\tahoe\smoke\20260915\summaries"
+explorer "august-ltp-output\figures\tahoe\ltp\20260820\plots"
 ```
 
-`particles_compiled_downcast.csv` contains one row per detection.
-`frames_processed_downcast.csv` lists the frames contributing sampled volume.
-For stage-by-stage inspection, use the same config with `--stage index`,
-`--stage process` and `--stage analyze`, in that order.
+The largest-particles-by-depth PNG shows focused particle crops. Open
+the summary folder for the per-detection table, `particles_compiled_downcast.csv`:
+
+```cmd
+explorer "august-ltp-output\processed\tahoe\ltp\20260820\summaries"
+```
 
 ## 2. Process a deployment
 

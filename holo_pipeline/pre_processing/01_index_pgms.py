@@ -217,7 +217,6 @@ def _save_turnaround_plots(
         safe_cast = re.sub(r"[^A-Za-z0-9._-]+", "_", str(cast_id))
         stem = output_dir / f"turnaround_selection_{safe_cast}"
         fig.savefig(stem.with_suffix(".png"), dpi=200, bbox_inches="tight")
-        fig.savefig(stem.with_suffix(".pdf"), bbox_inches="tight")
         plt.close(fig)
 
 

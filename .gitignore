@@ -20,6 +20,7 @@ figures/
 *.pgm
 !/examples/synthetic-pgms/synthetic-*.pgm
 /smoke-output/
+/august-ltp-output/
 *_roi_stats.csv
 *_mosaic.png
 *-dep.tiff

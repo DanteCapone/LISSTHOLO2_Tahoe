@@ -58,16 +58,16 @@ jobs:
           from pathlib import Path
           from PIL import Image
 
-          output = Path("smoke-output")
-          summaries = output / "processed/tahoe/smoke/20260915/summaries"
+          output = Path("august-ltp-output")
+          summaries = output / "processed/tahoe/ltp/20260820/summaries"
           def rows(name):
               with (summaries / name).open(newline="", encoding="utf-8") as handle:
                   return list(csv.DictReader(handle))
 
-          assert len(rows("downcast_manifest.csv")) == 9
+          assert len(rows("downcast_manifest.csv")) == 5
           processed = rows("frames_processed_downcast.csv")
           assert len(processed) == 5 and all(row["timestamp"] for row in processed)
           assert rows("particles_compiled_downcast.csv")
-          plot = output / "figures/tahoe/smoke/20260915/plots/particle_size_distribution.png"
+          plot = output / "figures/tahoe/ltp/20260820/plots/particle_size_distribution.png"
           with Image.open(plot) as image:
               image.verify()

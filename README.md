@@ -66,6 +66,10 @@ at 0.5 mm intervals over 0-50 mm:
 lisst-holo configs/smoke-test.json --stage all
 ```
 
+[View the expected plots and measurement tables](examples/august-ltp-1784/expected/).
+The reference run detected 295 particles across the five frames. Two exceeded
+500 micrometers in area-equivalent diameter.
+
 The example estimates the background from the five supplied frames. The full
 cast used neighboring frames, so individual measurements can differ from the
 reference diameters above. Selection favors large particles, which limits

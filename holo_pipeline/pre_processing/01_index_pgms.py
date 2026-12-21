@@ -279,7 +279,9 @@ def index_deployment(
     table = pd.DataFrame(records)
     for column in ("depth_m", "temperature_c", "input_voltage_v"):
         table[column] = pd.to_numeric(table.get(column), errors="coerce")
-    table["timestamp"] = pd.to_datetime(table.get("timestamp"), utc=True, errors="coerce")
+    table["timestamp"] = pd.to_datetime(
+        table.get("timestamp"), format="ISO8601", utc=True, errors="coerce"
+    )
     table["frame_prefix"] = table["cast_id"]
     valid = table[table["metadata_error"].eq("") & table["depth_m"].notna()].copy()
     invalid = table.loc[~table.index.isin(valid.index)].copy()
@@ -455,7 +457,14 @@ def load_or_index(
         progress("Index settings changed or are from an older workflow; re-indexing PGMs.")
         return index_deployment(config, deployment, progress)
     table = pd.read_csv(path, low_memory=False)
-    table["timestamp"] = pd.to_datetime(table["timestamp"], utc=True, errors="coerce")
+    table["timestamp"] = pd.to_datetime(
+        table["timestamp"], format="ISO8601", utc=True, errors="coerce"
+    )
+    if "metadata_error" in table:
+        readable = table["metadata_error"].fillna("").eq("")
+        if table.loc[readable, "timestamp"].isna().any():
+            progress("Cached metadata is missing frame timestamps; re-indexing PGMs.")
+            return index_deployment(config, deployment, progress)
     for column in ("selected_for_processing", "is_downcast", "surface_excluded", "depth_spike_corrected"):
         if column in table:
             table[column] = table[column].astype(str).str.lower().eq("true")

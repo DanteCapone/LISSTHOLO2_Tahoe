@@ -37,3 +37,37 @@ jobs:
         run: Rscript -e 'install.packages(c("jsonlite", "dplyr", "tidyr", "ggplot2", "magick", "rmarkdown", "knitr"))'
       - name: Test R statistics, ROI retention, images and report rendering
         run: Rscript --vanilla holo_pipeline/analysis/R/tests/test_analysis.R --render
+
+  windows-smoke:
+    runs-on: windows-latest
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -e ".[holoview,dev]" "pyopia==2.19.0"
+      - run: python scripts/setup_holoview.py
+      - run: lisst-holo configs/smoke-test.json --stage all
+      - name: Verify the five-frame results
+        shell: python
+        run: |
+          import csv
+          from pathlib import Path
+          from PIL import Image
+
+          output = Path("smoke-output")
+          summaries = output / "processed/tahoe/smoke/20260915/summaries"
+          def rows(name):
+              with (summaries / name).open(newline="", encoding="utf-8") as handle:
+                  return list(csv.DictReader(handle))
+
+          assert len(rows("downcast_manifest.csv")) == 9
+          processed = rows("frames_processed_downcast.csv")
+          assert len(processed) == 5 and all(row["timestamp"] for row in processed)
+          assert rows("particles_compiled_downcast.csv")
+          plot = output / "figures/tahoe/smoke/20260915/plots/particle_size_distribution.png"
+          with Image.open(plot) as image:
+              image.verify()

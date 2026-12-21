@@ -1,0 +1,28 @@
+{
+  "deployments": [
+    {
+      "raw_dir": "../examples/synthetic-pgms",
+      "system": "tahoe",
+      "site": "smoke",
+      "date": "20260915",
+      "deployment_id": "synthetic",
+      "label": "Synthetic smoke test"
+    }
+  ],
+  "filters": {
+    "surface_exclusion_m": 1.0,
+    "turnaround_smoothing_frames": 1
+  },
+  "processing": {
+    "min_z_mm": 0,
+    "max_z_mm": 8,
+    "step_z_mm": 0.5,
+    "fft_workers": 1,
+    "max_frames": 5
+  },
+  "analysis": {
+    "ecotaxa_export_enabled": false
+  },
+  "processed_root": "../smoke-output/processed",
+  "figure_root": "../smoke-output/figures"
+}

@@ -68,41 +68,10 @@ optional automatic Step 10 export. Step 09 is requested separately.
 
 ## Installation
 
-Use 64-bit Python 3.10 or newer. The tested Windows environment uses Python
-3.12 and PyOPIA 2.16.
-
-```powershell
-git clone <THIS-REPOSITORY-URL> lisst-holo-pipeline
-cd lisst-holo-pipeline
-
-conda create -n holoview python=3.12 -y
-conda activate holoview
-python -m pip install -e ".[holoview,dev]"
-```
-
-HoloView itself is maintained in the `holo_processing` repository. Clone it as
-a sibling of this repository:
-
-```powershell
-git clone https://github.com/klarrieu/holo_processing.git
-```
-
-```text
-projects/
-  holo_processing/
-    scripts/hologram_processing/HoloView.py
-  lisst-holo-pipeline/
-```
-
-For any other location, set `HOLOVIEW_SOURCE_DIR` to the directory containing
-`HoloView.py`:
-
-```powershell
-$env:HOLOVIEW_SOURCE_DIR = 'C:\path\to\holo_processing\scripts\hologram_processing'
-```
-
-The pipeline also recognizes the historical project layout at
-`../CascadeProjects/windsurf-project/scripts/hologram_processing`.
+For the tested Windows environment, use Python 3.12 and PyOPIA 2.19.0.
+Follow the [setup and synthetic example](../README.md#1-setup) to install the
+project, prepare HoloView and generate your first plots. Offline setup and
+alternate HoloView source locations are covered in the [dependency guide](holoview_dependency.md).
 
 ## R analysis and R Markdown
 

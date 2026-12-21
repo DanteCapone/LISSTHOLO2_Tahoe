@@ -10,23 +10,79 @@ PGMs -> select downcast -> reconstruct/focus particles -> compiled CSV
 
 ## 1. Setup
 
-Use Python 3.12 (64-bit recommended). From a terminal:
+Use 64-bit Python 3.12 for the HoloView example. In Windows Anaconda Prompt,
+run one box at a time. For an existing clone, run `git pull --ff-only` in the
+repository folder and activate your existing `holoview` environment.
 
-```bash
+```cmd
 git clone https://github.com/DanteCapone/LISSTHOLO2_Tahoe.git
+```
+
+```cmd
 cd LISSTHOLO2_Tahoe
-conda create -n holoview python=3.12 -y
+```
+
+```cmd
+conda create -n holoview python=3.12 pip -y
+```
+
+```cmd
 conda activate holoview
-python -m pip install -e ".[holoview,dev]"
+```
+
+If an existing environment reports `No module named pip`, run
+`conda install -n holoview pip -y` before installing the project.
+
+```cmd
+python -m pip install -e ".[holoview,dev]" "pyopia==2.19.0"
+```
+
+```cmd
 python scripts/setup_holoview.py
 ```
 
-The last command downloads a version of
-[Dr. Kenneth Larrieu's HoloView](https://github.com/klarrieu/holo_processing), applies
-the three Tahoe compatibility/image-processing changes used in this workflow,
-and saves it in the ignored `holo_processing/` folder. See
-[dependency details](docs/holoview_dependency.md). Python needs Tkinter for
-HoloView; Conda includes it on Windows.
+Setup downloads the pinned HoloView source, checks its checksum, and applies
+the Tahoe compatibility and image-processing changes. Conda supplies Tkinter
+on Windows. See the [dependency details](docs/holoview_dependency.md).
+
+## Try the synthetic cast
+
+The [13 example PGMs](examples/synthetic-pgms/) are 256 × 256 grayscale frames
+with computer-generated interference rings and synthetic LISST metadata.
+The [smoke config](configs/smoke-test.json) uses a short 0–8 mm reconstruction
+range. The example exercises selection, focusing, particle measurements and
+plotting. Its depths and concentrations are illustrative.
+
+From the repository folder, run all three stages with one command:
+
+```cmd
+lisst-holo configs/smoke-test.json --stage all
+```
+
+On the first run, indexing selects nine downcast frames deeper than 1 m.
+Processing reconstructs five of them. The partial-coverage warning accounts
+for the four pending frames. Running `--stage all` again processes those four.
+Use `--stage analyze` to regenerate plots from the frames already processed.
+
+Open the plot folder in Windows:
+
+```cmd
+explorer "smoke-output\figures\tahoe\smoke\20260915\plots"
+```
+
+Start with `particle_size_distribution.png`, or open the largest-particle image
+plot to see focused crops by depth. [Preview the five-frame size distribution](docs/synthetic-particle-size-distribution.png).
+
+Open the summary tables:
+
+```cmd
+explorer "smoke-output\processed\tahoe\smoke\20260915\summaries"
+```
+
+`particles_compiled_downcast.csv` contains one row per detection.
+`frames_processed_downcast.csv` lists the frames contributing sampled volume.
+For stage-by-stage inspection, use the same config with `--stage index`,
+`--stage process` and `--stage analyze`, in that order.
 
 ## 2. Process a deployment
 
@@ -108,5 +164,8 @@ See the [numbered stage map](holo_pipeline/README.md) and
 - Optional across-date LTP plots, after the standard analyses finish:
   `python scripts/analysis/11_ltp_compiled_distributions.py`.
 
-Run the tests with `python -m pytest`. They use synthetic data; they do not
-reconstruct a real deployment.
+Run the unit tests with `python -m pytest`. In Windows Anaconda Prompt, if pytest reports access denied while creating its temporary folder, give it a fresh folder dedicated to this run:
+
+```cmd
+python -m pytest --basetemp "%LOCALAPPDATA%\holo-pytest-%RANDOM%-%RANDOM%"
+```

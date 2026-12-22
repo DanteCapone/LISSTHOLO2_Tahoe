@@ -120,6 +120,22 @@ The current Tahoe defaults use depths >1 m through turnaround, 0-50 mm optical
 reconstruction at 0.5 mm spacing, 1 m profile bins, size classes of 20-50,
 50-100, 100-200, and >200 micrometers, and 0.001855 L sampled per hologram.
 
+### Use an external depth file
+
+When PGM depth is missing or stuck, add an `external_depth` object to the
+deployment in your JSON config. Indexing matches the CSV before surface
+exclusion, turnaround selection and reconstruction. For example, to fill
+missing readings from a CSV with columns `frame,depth_m`:
+
+```json
+"external_depth": {"source_csv": "../data/depth.csv", "mode": "fill_missing"}
+```
+
+For the July 28 Shasta cast, start with [example_shasta.json](configs/example_shasta.json).
+It reads the companion LISST-200X file and uses `replace` because the sampled
+HOLO frames report a constant 1.7 m. See the [Shasta setup, clock alignment
+and QC checks](docs/workflow.md#external-depth-files).
+
 ## Analysis in R and R Markdown
 
 Particle analysis now has separate `R/` and `python/` implementations. The

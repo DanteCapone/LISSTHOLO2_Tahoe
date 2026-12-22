@@ -155,6 +155,9 @@ def compile_particles(
         table["raw_depth_m"] = metadata.get("raw_depth_m", metadata["depth_m"])
         table["depth_spike_corrected"] = metadata.get("depth_spike_corrected", False)
         table["depth_median_m"] = metadata.get("depth_median_m", np.nan)
+        if "depth_source" in metadata:
+            table["depth_source"] = metadata["depth_source"]
+            table["external_depth_m"] = metadata["external_depth_m"]
         table["depth"] = metadata["depth_m"]
         table["temperature_c"] = metadata.get("temperature_c", np.nan)
         table["raw_path"] = metadata["raw_path"]

@@ -204,6 +204,7 @@ def process_one(
     fft_workers: int,
     *,
     depth_override_m: float | None = None,
+    external_depth: bool = False,
 ) -> str:
     """Process one PGM and write its ROI table and focused mosaic."""
     import pandas as pd
@@ -221,7 +222,19 @@ def process_one(
         step_z=step_z_mm,
         interactive=False,
     )
-    processor.read_pgm_metadata(str(image))
+    if external_depth:
+        # HoloView's fixed-line reader requires a numeric Depth trailer even
+        # when an external measurement has already supplied the frame depth.
+        from ..pre_processing import read_pgm_metadata
+
+        fields = read_pgm_metadata(image)
+        processor.metadata = {
+            "depth": fields["depth_m"],
+            "temp": fields["temperature_c"],
+            "timestamp": pd.Timestamp(fields["timestamp"]).tz_localize(None),
+        }
+    else:
+        processor.read_pgm_metadata(str(image))
     raw_depth_m = processor.metadata["depth"]
     if depth_override_m is not None:
         processor.metadata["depth"] = float(depth_override_m)

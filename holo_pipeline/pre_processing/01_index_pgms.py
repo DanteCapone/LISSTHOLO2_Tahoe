@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from ..config import DeploymentConfig, WorkflowConfig
+from .external_depth import attach_depth, depth_signature
 
 
 Progress = Callable[[str], None]
@@ -88,7 +89,11 @@ def read_pgm_metadata(path: Path) -> dict[str, object]:
     }
     for name, pattern in FIELD_PATTERNS.items():
         match = pattern.search(tail)
-        values[name] = float(match.group(1)) if match else np.nan
+        try:
+            value = float(match.group(1)) if match else np.nan
+        except ValueError:
+            value = np.nan
+        values[name] = value if np.isfinite(value) else np.nan
     return values
 
 
@@ -165,7 +170,7 @@ def _save_turnaround_plots(
     import matplotlib.pyplot as plt
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    valid = table[table["metadata_error"].eq("")].copy()
+    valid = table[table["metadata_error"].eq("") & table["depth_m"].notna()].copy()
     for cast_id, cast in valid.groupby("cast_id", sort=True):
         cast = cast.sort_values("frame_sequence")
         downcast = cast[cast["is_downcast"]]
@@ -258,7 +263,9 @@ def index_deployment(
                         "height_px", "bitdepth", "metadata_error", *FIELD_PATTERNS}
                 record = {key: saved[key] for key in keys if key in saved.index}
                 record["cast_id"], record["frame_number"] = frame_parts(path)
-                record["depth_m"] = saved.get("raw_depth_m", saved["depth_m"])
+                record["depth_m"] = saved.get(
+                    "embedded_depth_m", saved.get("raw_depth_m", saved["depth_m"])
+                )
                 record["metadata_error"] = (
                     "" if pd.isna(record["metadata_error"]) else record["metadata_error"]
                 )
@@ -282,10 +289,24 @@ def index_deployment(
         table.get("timestamp"), format="ISO8601", utc=True, errors="coerce"
     )
     table["frame_prefix"] = table["cast_id"]
+    signature = depth_signature(deployment.external_depth)
+    if deployment.external_depth is not None:
+        attach_depth(table, deployment.external_depth)
+        counts = table["depth_source"].value_counts()
+        progress(
+            f"Depth source: {counts.get('external', 0)} external, "
+            f"{counts.get('embedded', 0)} embedded, "
+            f"{counts.get('unmatched', 0)} unmatched (excluded)."
+        )
+        if not counts.get("external", 0) and counts.get("unmatched", 0):
+            raise ValueError("No external depths matched. Check frame IDs or clock_offset_s.")
     valid = table[table["metadata_error"].eq("") & table["depth_m"].notna()].copy()
     invalid = table.loc[~table.index.isin(valid.index)].copy()
     if valid.empty:
-        raise RuntimeError("No PGM files had readable depth metadata")
+        raise RuntimeError(
+            "No PGM files had readable depth metadata. Check raw file access or "
+            "configure external_depth.source_csv in the deployment."
+        )
     session_tables = [
         _split_acquisition_sessions(group)
         for _, group in valid.groupby("frame_prefix", sort=True)
@@ -322,6 +343,9 @@ def index_deployment(
     marked["selected_for_processing"] = (
         marked["is_downcast"].fillna(False) & ~marked["surface_excluded"]
     )
+    if deployment.external_depth is not None:
+        # Preserve the instrument reading even when the logger supplies the profile.
+        marked["raw_depth_m"] = marked["embedded_depth_m"]
     marked["system"] = deployment.system.lower()
     marked["site"] = deployment.site.lower()
     marked["deployment_date"] = deployment.date
@@ -406,6 +430,9 @@ def index_deployment(
         "depth_spike_window_frames": config.filters.depth_spike_window_frames,
         "raw_dir": str(deployment.raw_dir.resolve()),
     }
+    if signature is not None:
+        manifest["external_depth"] = signature
+        index_settings["external_depth"] = signature
     (summaries_dir / "index_settings.json").write_text(
         json.dumps(index_settings, indent=2) + "\n", encoding="utf-8"
     )
@@ -442,6 +469,7 @@ def load_or_index(
         saved = {}
     settings_match = (
         saved.get("index_method_version") == INDEX_METHOD_VERSION
+        and saved.get("external_depth") == depth_signature(deployment.external_depth)
         and saved.get("surface_exclusion_m") == config.filters.surface_exclusion_m
         and saved.get("turnaround_smoothing_frames")
         == config.filters.turnaround_smoothing_frames

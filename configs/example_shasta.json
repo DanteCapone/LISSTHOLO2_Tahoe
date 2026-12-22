@@ -1,0 +1,24 @@
+{
+  "deployments": [
+    {
+      "raw_dir": "../data/shasta/05_LISST_HOLO/00_Level0/20260728_Profile_01",
+      "system": "shasta",
+      "site": "shasta_lake",
+      "date": "20260728",
+      "deployment_id": "064",
+      "external_depth": {
+        "source_csv": "../data/shasta/20260728_ShastaLake_LISST.CSV",
+        "format": "lisst200x",
+        "mode": "replace",
+        "clock_offset_s": 3171,
+        "surface_reference_m": 1.7,
+        "max_gap_s": 5
+      }
+    }
+  ],
+  "filters": {"surface_exclusion_m": 1.5, "turnaround_smoothing_frames": 5},
+  "processing": {"max_frames": 5},
+  "analysis": {"ecotaxa_export_enabled": false},
+  "processed_root": "../processed_data",
+  "figure_root": "../figures"
+}

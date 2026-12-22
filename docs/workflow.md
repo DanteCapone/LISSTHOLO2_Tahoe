@@ -73,6 +73,85 @@ Follow the [setup and August LTP example](../README.md#1-setup) to install the
 project, prepare HoloView and generate your first plots. Offline setup and
 alternate HoloView source locations are covered in the [dependency guide](holoview_dependency.md).
 
+## External depth files
+
+### Shasta, July 28, 2026
+
+Copy [example_shasta.json](../configs/example_shasta.json) to
+`configs/my_shasta.json`. Set `raw_dir` to the profile folder and
+`external_depth.source_csv` to the companion `20260728_ShastaLake_LISST.CSV`.
+Both paths resolve relative to the JSON file. The example expects local
+instrument data. Run from the repository root on macOS or Windows.
+
+```sh
+lisst-holo configs/my_shasta.json --stage index
+```
+
+Check `processed_data/shasta/shasta_lake/20260728/summaries/frame_metadata.csv`
+and the turnaround PNG under `figures/shasta/shasta_lake/20260728/quality_control/`.
+The example uses these assumptions from the previous Shasta analysis:
+
+- The headerless LISST-200X export has 61 columns. Depth is column 41 and the
+  date and time parts are columns 43 through 48 (one-based).
+- Adding 3,171 seconds to logger time aligns the first logger reading at
+  15:37:21 with the first HOLO recording at 16:30:12. This assumes simultaneous
+  starts. Confirm the offset before using a different recording or interval.
+- Subtract 1.7 m from logger readings to reference the surface. Select depths
+  greater than 1.5 m through turnaround. For the complete July recording,
+  expect turnaround near 16:39:05 on the HOLO clock, at about 115.5 m.
+
+After inspecting the selection, run the five-frame trial.
+
+```sh
+lisst-holo configs/my_shasta.json --stage process
+```
+
+```sh
+lisst-holo configs/my_shasta.json --stage analyze
+```
+
+Set `processing.max_frames` to `null` and repeat process and analyze for the
+full selected downcast. Processing resumes from existing frame measurements.
+
+### Other casts
+
+Add `external_depth` inside the relevant deployment. The default `format`
+is `csv`. Provide one of these headers and depths in meters:
+
+- `frame,depth_m` for exact frame IDs such as `064-2025` or `064-2025.pgm`.
+  Use one row per frame. A frame column takes priority over timestamps.
+  The earlier Shasta frame table's `external_depth_m` is also accepted.
+- `timestamp,depth_m` for ISO 8601 logger times such as `2026-07-28T15:37:21Z`.
+  The reader interprets naive times as UTC and takes the median of repeated
+  logger times. It matches the PGM clock at whole-second resolution because
+  the frame-number suffix supplies ordering only.
+
+```json
+"external_depth": {
+  "source_csv": "../data/depth.csv",
+  "format": "csv",
+  "mode": "fill_missing",
+  "clock_offset_s": 0,
+  "surface_reference_m": 0,
+  "max_gap_s": 5
+}
+```
+
+The values above are the defaults except for the required CSV path.
+Use `fill_missing` to keep finite embedded readings, including zero. Use
+`replace` for a failed sensor that still returns numbers. The pipeline
+subtracts `surface_reference_m` from external depths. For time matching it
+adds `clock_offset_s` to the logger clock and linearly interpolates only
+between readings at most `max_gap_s` apart. Times beyond coverage receive
+no extrapolated depth. The index excludes unmatched frames that lack a usable
+depth under the selected mode. Unreadable files still require a valid PGM.
+
+Review `raw_depth_m` (embedded), `external_depth_m` (surface referenced),
+`depth_source` and `depth_m` (used for analysis after any spike correction).
+The index records the source path, settings and CSV checksum. Changing them
+refreshes the frame index on the next process, compile or analyze run.
+Recompile or analyze existing measurements to refresh their depth assignments.
+
 ## R analysis and R Markdown
 
 Particle analysis is organized into `holo_pipeline/analysis/R/` and

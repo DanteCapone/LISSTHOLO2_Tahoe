@@ -45,6 +45,30 @@ def _resolve_path(value: str | Path, base_dir: Path) -> Path:
 
 
 @dataclass
+class ExternalDepthConfig:
+    source_csv: Path
+    format: str = "csv"
+    mode: str = "fill_missing"
+    clock_offset_s: float = 0
+    max_gap_s: float = 5
+    surface_reference_m: float = 0
+
+    def validate(self) -> None:
+        if not self.source_csv.is_file():
+            raise FileNotFoundError(f"External depth CSV not found: {self.source_csv}")
+        if self.format not in {"csv", "lisst200x"}:
+            raise ValueError("external_depth.format must be csv or lisst200x")
+        if self.mode not in {"fill_missing", "replace"}:
+            raise ValueError("external_depth.mode must be fill_missing or replace")
+        for name in ("clock_offset_s", "max_gap_s", "surface_reference_m"):
+            value = getattr(self, name)
+            if not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"external_depth.{name} must be a finite number")
+        if self.max_gap_s <= 0:
+            raise ValueError("external_depth.max_gap_s must be positive")
+
+
+@dataclass
 class DeploymentConfig:
     raw_dir: Path
     system: str
@@ -53,8 +77,11 @@ class DeploymentConfig:
     deployment_id: str = "cast"
     label: str | None = None
     include_frame_prefixes: list[str] | None = None
+    external_depth: ExternalDepthConfig | None = None
 
     def validate(self) -> None:
+        if self.external_depth is not None:
+            self.external_depth.validate()
         datetime.strptime(self.date, "%Y%m%d")
         if not self.raw_dir.is_dir():
             raise FileNotFoundError(f"Raw PGM directory does not exist: {self.raw_dir}")
@@ -257,6 +284,12 @@ def config_from_dict(data: dict[str, Any], base_dir: Path = PROJECT_ROOT) -> Wor
     for item in data.get("deployments", []):
         values = dict(item)
         values["raw_dir"] = _resolve_path(values["raw_dir"], base_dir)
+        if values.get("external_depth") is not None:
+            source = dict(values["external_depth"])
+            if not source.get("source_csv"):
+                raise ValueError("external_depth requires source_csv")
+            source["source_csv"] = _resolve_path(source["source_csv"], base_dir)
+            values["external_depth"] = ExternalDepthConfig(**source)
         deployments.append(DeploymentConfig(**values))
     config = WorkflowConfig(
         deployments=deployments,
@@ -286,7 +319,12 @@ def _jsonable(config: WorkflowConfig) -> dict[str, Any]:
     data["processed_root"] = str(config.processed_root)
     data["figure_root"] = str(config.figure_root)
     for index, deployment in enumerate(config.deployments):
-        data["deployments"][index]["raw_dir"] = str(deployment.raw_dir)
+        entry = data["deployments"][index]
+        entry["raw_dir"] = str(deployment.raw_dir)
+        if deployment.external_depth is None:
+            entry.pop("external_depth")
+        else:
+            entry["external_depth"]["source_csv"] = str(deployment.external_depth.source_csv)
     return data
 
 

@@ -136,6 +136,7 @@ def process_deployment(
                 config.filters.surface_exclusion_m,
                 config.processing.fft_workers,
                 depth_override_m=float(row["depth_m"]),
+                external_depth=deployment.external_depth is not None,
             )
             record["status"] = "complete"
             record["outcome"] = outcome
